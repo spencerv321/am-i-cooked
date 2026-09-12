@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { broadcast } from './analytics/livefeed.js'
 import { SYSTEM_PROMPT } from './prompt.js'
 import { computeScore, scoreToStatus, scoreToEmoji, validateDimensions } from './scoring.js'
+import { slugify, getCategoryForJob } from './seo.js'
 
 // Excluded IPs (same list as middleware — shared via env var)
 export function getExcludedIPs() {
@@ -162,25 +163,51 @@ export async function callWithFallback(makeRequest) {
   return await makeRequest(FALLBACK_MODEL)
 }
 
+// ── Title response cache ──
+// The top 20 job titles account for ~30% of all analyses ("plumber" alone: 166),
+// each a fresh 11s Claude call returning a near-identical result. seo_pages already
+// holds a full analysis for ~230 curated titles, so serve those directly. Only the
+// curated set is ever read or refreshed — user-typed titles never become SEO pages.
+// REGEN_RATE requests for a cached title still go to Claude and overwrite the cached
+// copy, so pages stay fresh as models and prompts change. Personalized requests
+// (with a description) always bypass the cache.
+const CACHE_REGEN_RATE = parseFloat(process.env.CACHE_REGEN_RATE ?? '0.10')
+
+async function readCachedAnalysis(pool, slug) {
+  if (!pool || !slug) return null
+  try {
+    const r = await pool.query(
+      `SELECT analysis_json FROM seo_pages WHERE slug = $1 LIMIT 1`, [slug]
+    )
+    if (!r.rows[0]) return null
+    const data = typeof r.rows[0].analysis_json === 'string'
+      ? JSON.parse(r.rows[0].analysis_json)
+      : r.rows[0].analysis_json
+    // Guard against a stale/partial row — must look like a real analysis
+    return data && data.dimensions && data.hot_take ? data : null
+  } catch (err) {
+    console.error('[cache] read failed:', err.message)
+    return null
+  }
+}
+
+// Refresh an EXISTING seo_pages row only (never inserts — keeps the SEO set curated)
+function refreshCachedAnalysis(pool, slug, title, data) {
+  if (!pool || !slug) return
+  pool.query(`
+    UPDATE seo_pages
+    SET title = $2, analysis_json = $3, score = $4, status = $5, category = $6, generated_at = NOW()
+    WHERE slug = $1
+  `, [slug, title, JSON.stringify(data), data.score, data.status, getCategoryForJob(title)])
+    .catch(err => console.error('[cache] refresh failed:', err.message))
+}
+
 export function createAnalyzeRoute(tracker) {
   const excludedIPs = getExcludedIPs()
 
   return async function analyzeRoute(req, res) {
     try {
-      // Global cap — protect against bill explosion regardless of IP
-      const capHit = checkGlobalCap()
-      if (capHit === 'daily') {
-        return res.status(503).json({
-          error: 'The kitchen is closed for the day! We\'ve hit our daily limit. Come back tomorrow. 🍳',
-        })
-      }
-      if (capHit === 'minute') {
-        return res.status(429).json({
-          error: 'Too many cooks in the kitchen! The AI needs a breather. Try again in a minute. 🍳',
-        })
-      }
-
-      // Per-IP rate limit (per-minute + daily)
+      // Per-IP rate limit (per-minute + daily) — applies to cached responses too
       const ip = req.ip || req.socket?.remoteAddress || 'unknown'
       const limitHit = checkRateLimit(ip)
       if (limitHit) {
@@ -196,6 +223,43 @@ export function createAnalyzeRoute(tracker) {
       const sanitizedDescription = description && typeof description === 'string'
         ? description.trim().slice(0, 500)
         : ''
+
+      // Cache lookup — generic titles only; personalized requests always hit Claude
+      const slug = sanitizedDescription ? null : slugify(sanitized)
+      const regenerate = Math.random() < CACHE_REGEN_RATE
+      const cached = regenerate ? null : await readCachedAnalysis(tracker.pool, slug)
+      if (cached) {
+        const data = { ...cached, cached: true }
+        const percentile = await tracker.getPercentile(data.score, 'job').catch(() => null)
+        if (percentile != null) data.percentile = percentile
+
+        if (!excludedIPs.has(ip)) {
+          tracker.recordApiCall(ip, sanitized, { score: data.score, tone: null, scoringVersion: 2 })
+          tracker.recordEvent('cached_analyze')
+          broadcast({
+            title: sanitized,
+            score: data.score,
+            status: data.status,
+            status_emoji: data.status_emoji,
+            type: 'job',
+          })
+        }
+        console.log(`[cache] hit slug=${slug}`)
+        return res.json(data)
+      }
+
+      // Global cap — protects Claude spend, so only uncached requests count against it
+      const capHit = checkGlobalCap()
+      if (capHit === 'daily') {
+        return res.status(503).json({
+          error: 'The kitchen is closed for the day! We\'ve hit our daily limit. Come back tomorrow. 🍳',
+        })
+      }
+      if (capHit === 'minute') {
+        return res.status(429).json({
+          error: 'Too many cooks in the kitchen! The AI needs a breather. Try again in a minute. 🍳',
+        })
+      }
 
       // Build user message with optional day-to-day context
       const descriptionContext = sanitizedDescription
@@ -232,6 +296,12 @@ export function createAnalyzeRoute(tracker) {
       data.score = computeScore(data.dimensions)
       data.status = scoreToStatus(data.score)
       data.status_emoji = scoreToEmoji(data.score)
+
+      // Sampled regeneration of a curated title: overwrite the cached copy (no-op if slug isn't curated)
+      if (regenerate && slug) {
+        refreshCachedAnalysis(tracker.pool, slug, sanitized, data)
+        console.log(`[cache] regen slug=${slug}`)
+      }
 
       // Compute percentile (non-blocking — don't let it delay the response)
       const percentile = await tracker.getPercentile(data.score, 'job').catch(() => null)

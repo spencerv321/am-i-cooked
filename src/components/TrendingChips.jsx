@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { fetchTrending, trackEvent } from '../lib/api'
 
-// Horizontal strip of today's most-analyzed jobs — one-tap second analysis
+// Horizontal strip of this week's most-analyzed jobs — one-tap second analysis
 // for visitors who arrived on a shared link. Renders nothing until there are
-// at least 3 titles today, so quiet days don't show a sparse module.
+// at least 3 titles this week, so quiet weeks don't show a sparse module.
 const MIN_ITEMS = 3
 
 export default function TrendingChips({ onSelect }) {
@@ -37,7 +37,7 @@ export default function TrendingChips({ onSelect }) {
   return (
     <div className="w-full max-w-xl mt-5">
       <p className="text-gray-500 font-mono text-[10px] uppercase tracking-widest mb-2 text-center">
-        🔥 Trending today
+        🔥 Trending this week
       </p>
       <div className="flex gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map(item => (

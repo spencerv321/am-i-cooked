@@ -24,10 +24,16 @@ export async function fetchCompanyLeaderboard() {
   return res.json()
 }
 
+// Cached titles come back from the server in ~200ms. Hold the loading state
+// briefly so the result doesn't flash in before the quip is readable — an
+// instant answer reads as canned, a short "cook" reads as computed.
+const MIN_CACHED_LOADING_MS = 1400
+
 export async function analyzeJob(jobTitle, description = '') {
   const body = { jobTitle }
   if (description) body.description = description
 
+  const started = Date.now()
   const res = await fetch('/api/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -39,7 +45,12 @@ export async function analyzeJob(jobTitle, description = '') {
     throw new Error(errorData.error || 'Something went wrong. Please try again.')
   }
 
-  return res.json()
+  const data = await res.json()
+  if (data.cached) {
+    const remaining = MIN_CACHED_LOADING_MS - (Date.now() - started)
+    if (remaining > 0) await new Promise(r => setTimeout(r, remaining))
+  }
+  return data
 }
 
 export async function subscribeEmail(email, jobTitle, score, type = 'job', source = 'score_result') {

@@ -6,7 +6,7 @@
 
 - **Live at:** https://amicooked.io
 - **Built by:** @spencervail
-- **Current state:** v2.1 — core app complete and stable, analytics + leaderboard + live feed all working, deployed on Railway. Company analysis mode shipped. Decomposition scoring system shipped. Migrated to Sonnet 4.6 / Haiku 4.5 with prompt caching; Trending Now shipped; tone system and email capture UI removed. **Sept 2026: `PLAN-2026-09.md` is the active roadmap** — Session A (measurement + cost hygiene) done; B (title response cache) and C (share moment rebuild + leaderboard hygiene) next.
+- **Current state:** v2.1 — core app complete and stable, analytics + leaderboard + live feed all working, deployed on Railway. Company analysis mode shipped. Decomposition scoring system shipped. Migrated to Sonnet 4.6 / Haiku 4.5 with prompt caching; Trending Now shipped; tone system and email capture UI removed. **Sept 2026: `PLAN-2026-09.md` is the active roadmap** — Sessions A (measurement + cost hygiene) and B (title response cache, trending fix) done; C (share moment rebuild + leaderboard hygiene) next.
 - **Traffic profile:** Viral spikes from social sharing; baseline traffic between spikes. Record day: 2,823 analyses (Feb 28, 2026). As of Sept 2026 the baseline is ~30 real uniques and ~9 analyses/day with no spike since March.
 
 ## Tech Stack
@@ -52,6 +52,16 @@ final_score = cog_vulnerability × (1 - effective_protection × 0.95), scaled 0�
 This replaced holistic scoring because LLMs were clustering scores — score 67 alone accounted for 25% of all analyses. Decomposition forces differentiation.
 
 **Critical vehicle operation rule:** Driving/vehicle operation is NOT `physical_and_environmental`. It's `routine_data_text` + `structured_rule_analysis` because autonomous vehicles make driving an AI-vulnerable skill.
+
+### Title Response Cache (`server/api.js` → `seo_pages`)
+Shipped 2026-09-12 (Session B). `/api/analyze` first looks up `slugify(title)` in `seo_pages`; on a hit it returns the stored `analysis_json` (with `cached: true` and a fresh percentile) in ~100ms instead of an ~11s Claude call. Rules:
+- **Personalized requests (with `description`) always bypass the cache.**
+- **`CACHE_REGEN_RATE`** (default 0.10) of cached-title requests still go to Claude and **overwrite** the existing `seo_pages` row, so cached pages drift toward the current model/prompt. Regen only ever `UPDATE`s — the analyze route never inserts into `seo_pages`. (`/jobs/:slug` does generate on demand, so the table isn't strictly the seeded set.)
+- Cache hits still write an `analyses` row, broadcast to the live feed, and count toward the per-IP rate limit — but **not** toward the global per-minute/daily caps, which exist to bound Claude spend.
+- Each hit records a `cached_analyze` event; the dashboard's "Response Cache" section shows hit rate. Server logs `[cache] hit slug=…` / `[cache] regen slug=…`.
+- Frontend (`src/lib/api.js`) holds the loading state for ≥1.4s on cached responses so the result doesn't flash in.
+
+Motivation: the top 20 titles were ~30% of all analyses ("plumber": 166), each a fresh identical call. Pages seeded in March by Sonnet 4 can score differently from live Sonnet 4.6 (plumber: 20 vs 11) until regen or a reseed refreshes them.
 
 ### Company Analysis Mode (`server/companyApi.js` + `server/companyPrompt.js`)
 A second analysis type — users can enter a company name instead of a job title. Companies get a 5-dimensional disruption score with now/2028 projections:
@@ -107,7 +117,7 @@ Four layers of protection:
 3. **Global per-minute:** 120 API calls/minute (configurable via `API_MINUTE_CAP`)
 4. **Global daily:** 25,000 API calls/day (configurable via `API_DAILY_CAP`)
 
-Rate limiting applies to both `/api/analyze` and `/api/analyze-company` (shared counters). `checkRateLimit()` returns `null | 'minute' | 'day'`; messages live in `RATE_LIMIT_MESSAGES`.
+Rate limiting applies to both `/api/analyze` and `/api/analyze-company` (shared counters). `checkRateLimit()` returns `null | 'minute' | 'day'`; messages live in `RATE_LIMIT_MESSAGES`. Layers 1–2 apply to cached responses too; layers 3–4 only to requests that reach Claude.
 
 ### Share Link Attribution (`?ref=`)
 Share URLs include a `?ref=` query parameter to cut through "dark social" — when users paste links in DMs, texts, or group chats, the browser's Referer header is stripped, making everything look like "direct" traffic. The `?ref=` param survives and tells us where the share originated.
@@ -234,12 +244,12 @@ am-i-cooked/
 ### Public (no auth)
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | `/api/analyze` | Analyze a job title. Body: `{ jobTitle, description? }`. Returns full analysis JSON. |
+| POST | `/api/analyze` | Analyze a job title. Body: `{ jobTitle, description? }`. Returns full analysis JSON; `cached: true` when served from `seo_pages`. |
 | POST | `/api/analyze-company` | Analyze a company. Body: `{ companyName }`. Returns 5-dimension company analysis JSON. |
 | GET | `/api/count` | Total analyses count (30s cache). Returns `{ count }`. |
 | GET | `/api/leaderboard` | Job leaderboard (5min cache). Returns `{ most_cooked, least_cooked, most_popular }`. |
 | GET | `/api/company-leaderboard` | Company leaderboard (5min cache). Returns `{ most_disrupted, most_resilient, most_analyzed }`. |
-| GET | `/api/trending` | Today's most-analyzed jobs (min 2 analyses, 5min server memo + cache header). Returns `{ trending }`. |
+| GET | `/api/trending` | Last 7 days' most-analyzed **curated** jobs (must exist in `seo_pages`; ≥1 analysis; 5min server memo + cache header). Returns `{ trending }`. Was today-only/≥2 until Sept 2026 — it almost never rendered. |
 | POST | `/api/event` | Fire-and-forget click tracking. Body: `{ action }`. Returns 204. |
 | POST | `/api/subscribe` | Email capture. Body: `{ email, jobTitle, score, type?, source? }`. Returns `{ success }`. UI removed (near-zero conversion); endpoint + data retained. |
 | GET | `/api/live-feed` | SSE stream. Events: `seed` (recent jobs + companies on connect), `analysis` (real-time new analyses). |
@@ -315,6 +325,8 @@ am-i-cooked/
 | `API_DAILY_CAP` | No | Max API calls per day (default: 25000) |
 | `API_MINUTE_CAP` | No | Max API calls per minute (default: 120) |
 | `API_IP_DAILY_CAP` | No | Max analyses per IP per day (default: 50) |
+| `CACHE_REGEN_RATE` | No | Fraction of cached-title requests that regenerate via Claude and refresh `seo_pages` (default: 0.10) |
+| `USE_PUBLIC_DB` | No | Local only: `1` makes the server use `DATABASE_PUBLIC_URL` from `.env`. Pair with `ANALYTICS_EXCLUDE_IPS=::1,127.0.0.1`. |
 | `PAGE_VIEW_DAILY_CAP` | No | Page views per IP per day before analytics stops recording that IP (default: 40) |
 | `NODE_ENV` | No | Set to 'production' on Railway (restricts CORS origins) |
 
@@ -396,7 +408,8 @@ company_try_again, company_dimension_expand, company_crosslink_job,
 launch_banner_click,
 trending_impression, trending_click,
 personalized_analyze,
-arewecooked_banner_click, arewecooked_footer_click
+arewecooked_banner_click, arewecooked_footer_click,
+cached_analyze
 ```
 
 ## New Feature Analytics Checklist
@@ -457,7 +470,9 @@ Every new user-facing feature must ship with analytics instrumentation. This is 
 
 8. **Do NOT register routes after the static file catch-all in `server/index.js`.** Share routes and API routes must come BEFORE `app.use(express.static(distPath))` and the `/{*splat}` catch-all, or they'll never match.
 
-9. **Do NOT ask Claude to return a single job score number directly.** The decomposition model requires Claude to return 6 dimension percentages. `server/scoring.js` computes the final score. Bypassing this would re-introduce clustering.
+9. **Do NOT let the analyze route INSERT into `seo_pages`.** The response cache only reads existing rows and `UPDATE`s them on regen. Inserting user-typed titles would turn every joke query into an indexed `/jobs/` page and a sitemap entry.
+
+10. **Do NOT ask Claude to return a single job score number directly.** The decomposition model requires Claude to return 6 dimension percentages. `server/scoring.js` computes the final score. Bypassing this would re-introduce clustering.
 
 ## V3 Plan (Next Up)
 
@@ -473,6 +488,8 @@ Remaining deferred items:
 
 - **⚠️ PRE-MERGE GATE (Sonnet 4.6 migration):** before merging the migration branch to `main`, run `node scripts/test-scores.js` (needs `ANTHROPIC_API_KEY`). Gate: median shift ≤3 points vs the old distribution and all calibration anchors within band → keep `scoring_version=2`. Larger shift → bump writes to `scoring_version=3` and update percentile (`getPercentile`) + leaderboard queries to prefer v3 with v2 fallback (same pattern as the v1→v2 transition in `c8268f6`).
 - **Node version:** v25.6.1 on dev machine
+- **This machine loads modules very slowly from a cold cache:** `import('express')` measured at 9s, vitest ~30s+ to start, `git log -S` slow. Nothing is hung — wait for it. Second runs are fast.
+- **Local server against prod DB:** the Browser-pane preview sandbox can't reach Railway's DB; run `USE_PUBLIC_DB=1 ANALYTICS_EXCLUDE_IPS='::1,127.0.0.1,::ffff:127.0.0.1' PORT=3002 node server/index.js` from a shell instead (`.claude/launch.json` carries the same env for the `server` config).
 - **Bash tool double output:** The Claude Code Bash tool sometimes displays command output twice. This is a display artifact, not a real code issue. Ignore it.
 - **Railway deploy:** Push to `main` triggers auto-deploy. No manual steps needed.
 - **OG image testing:** Use `curl` with a bot user-agent to test share pages: `curl -A "Twitterbot" https://amicooked.io/r/plumber/8/raw`

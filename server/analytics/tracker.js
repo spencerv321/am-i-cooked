@@ -529,6 +529,7 @@ export class Analytics {
       'email_capture_submit',
       'personalized_analyze',
       'arewecooked_banner_click', 'arewecooked_footer_click',
+      'cached_analyze',
     ]
     const cleaned = action.toLowerCase().trim()
     if (!validActions.includes(cleaned)) return
@@ -805,7 +806,10 @@ export class Analytics {
     return 'Fully Cooked'
   }
 
-  // Trending Now — today's most-analyzed job titles with their blended avg score.
+  // Trending Now — the last 7 days' most-analyzed curated job titles with their
+  // blended avg score. Was today-only with a ≥2-searches floor until Sept 2026, but
+  // at ~10 analyses/day that was almost never met and the strip rendered on ~85
+  // loads in 3 months. Now: any curated title analyzed this week, busiest first.
   // Same case-insensitive grouping + blocklist as the leaderboard; the score
   // subquery is pre-aggregated by LOWER(title) so the join can't cross-product
   // (same class of bug fixed in the Most Popular leaderboard, 40877f3).
@@ -828,11 +832,14 @@ export class Analytics {
           WHERE score IS NOT NULL AND (type IS NULL OR type = 'job')
           GROUP BY LOWER(title)
         ) a ON a.title_lower = LOWER(j.title)
-        WHERE j.date = CURRENT_DATE
+        WHERE j.date >= CURRENT_DATE - INTERVAL '6 days'
           AND LOWER(j.title) != ALL($2)
+          -- Only real, curated titles on the homepage: a 7-day window surfaces
+          -- whatever people typed, and the word blocklist can't keep up. Bonus:
+          -- every chip is a response-cache hit, so tapping one is instant.
+          AND EXISTS (SELECT 1 FROM seo_pages s WHERE LOWER(s.title) = LOWER(j.title))
         GROUP BY LOWER(j.title)
-        HAVING SUM(j.count) >= 2
-        ORDER BY searches DESC
+        ORDER BY searches DESC, MAX(j.date) DESC
         LIMIT $1
       `, [limit, LEADERBOARD_BLOCKLIST])
 

@@ -13,6 +13,10 @@ export function createPool() {
     ssl: { rejectUnauthorized: false },
     max: 5,
     idleTimeoutMillis: 30000,
+    // Without this, an unreachable DB makes initDb() hang forever and the server
+    // never starts listening. With it, boot falls through to memory-only mode
+    // and the reconnect loop takes over.
+    connectionTimeoutMillis: 5000,
   })
 }
 

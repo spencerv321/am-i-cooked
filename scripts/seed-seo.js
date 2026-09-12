@@ -13,6 +13,12 @@
  *   node scripts/seed-seo.js --rescore                # dry-run (shows stale pages)
  *   node scripts/seed-seo.js --rescore --execute      # actually regenerate stale pages
  *
+ *   # Refresh pages generated before a date (e.g. everything from the pre-Sonnet-4.6 era).
+ *   # These pages double as the /api/analyze response cache, so this makes cache hits
+ *   # match what a fresh call would return.
+ *   node scripts/seed-seo.js --rescore --before=2026-06-12            # dry-run
+ *   node scripts/seed-seo.js --rescore --before=2026-06-12 --execute  # ~230 calls, ~$2.50, ~45 min
+ *
  * Requires DATABASE_URL and ANTHROPIC_API_KEY env vars:
  *   DATABASE_URL=postgres://... ANTHROPIC_API_KEY=sk-... node scripts/seed-seo.js --execute
  */
@@ -30,6 +36,14 @@ const { Pool } = pg
 // --- Config ---
 const DRY_RUN = !process.argv.includes('--execute')
 const RESCORE = process.argv.includes('--rescore')
+// --before=YYYY-MM-DD: with --rescore, also treat pages generated before this date as stale
+const BEFORE = (() => {
+  const arg = process.argv.find(a => a.startsWith('--before='))
+  if (!arg) return null
+  const d = new Date(arg.slice('--before='.length))
+  if (isNaN(d)) { console.error('ERROR: --before must be YYYY-MM-DD'); process.exit(1) }
+  return d
+})()
 const LIMIT = (() => {
   const idx = process.argv.indexOf('--limit')
   return idx !== -1 ? parseInt(process.argv[idx + 1]) || Infinity : Infinity
@@ -190,13 +204,15 @@ async function analyzeJob(client, title) {
 // --- Rescore mode: find stale pages and regenerate them ---
 async function runRescore(pool, apiClient) {
   console.log('\n--- RESCORE MODE ---')
-  console.log('Finding pages missing dimensions or category...\n')
+  console.log(BEFORE
+    ? `Finding pages missing dimensions or category, or generated before ${BEFORE.toISOString().slice(0, 10)}...\n`
+    : 'Finding pages missing dimensions or category...\n')
 
   // Ensure category column exists
   await pool.query(`ALTER TABLE seo_pages ADD COLUMN IF NOT EXISTS category TEXT`)
 
   const { rows: allPages } = await pool.query(
-    'SELECT slug, title, analysis_json, category FROM seo_pages ORDER BY slug'
+    'SELECT slug, title, analysis_json, category, generated_at FROM seo_pages ORDER BY slug'
   )
 
   // Identify stale pages: missing dimensions OR missing category
@@ -207,14 +223,15 @@ async function runRescore(pool, apiClient) {
         typeof analysis.dimensions === 'object' &&
         Object.keys(analysis.dimensions).length === 6
       const hasCategory = !!row.category
-      return !hasDimensions || !hasCategory
+      const tooOld = BEFORE && row.generated_at && new Date(row.generated_at) < BEFORE
+      return !hasDimensions || !hasCategory || tooOld
     } catch {
       return true // malformed JSON = stale
     }
   }).slice(0, LIMIT)
 
   console.log(`Total pages in DB:  ${allPages.length}`)
-  console.log(`Stale (no dims/cat): ${stalePages.length}`)
+  console.log(`Stale${BEFORE ? ' (no dims/cat or too old)' : ' (no dims/cat)'}: ${stalePages.length}`)
 
   if (stalePages.length === 0) {
     console.log('\n✅ All pages have dimensions and category. Nothing to rescore.')
@@ -226,7 +243,7 @@ async function runRescore(pool, apiClient) {
   for (const p of stalePages.slice(0, 20)) {
     let analysis
     try { analysis = JSON.parse(p.analysis_json) } catch { analysis = {} }
-    const reason = !analysis.dimensions ? 'no dimensions (v1 page)' : 'no category'
+    const reason = !analysis.dimensions ? 'no dimensions (v1 page)' : !p.category ? 'no category' : `generated ${String(p.generated_at).slice(0, 10)}`
     console.log(`  ${p.slug.padEnd(45).slice(0, 45)} ${reason}`)
   }
   if (stalePages.length > 20) {

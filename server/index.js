@@ -20,6 +20,14 @@ if (existsSync(envPath)) {
   } catch {}
 }
 
+// Opt-in: point a local server at the production DB (public Railway URL from .env).
+// Off by default so `npm run dev` stays memory-only. Pair with
+// ANALYTICS_EXCLUDE_IPS=::1,127.0.0.1 so local requests don't write analytics rows.
+if (process.env.USE_PUBLIC_DB === '1' && !process.env.DATABASE_URL && process.env.DATABASE_PUBLIC_URL) {
+  process.env.DATABASE_URL = process.env.DATABASE_PUBLIC_URL
+  console.log('[db] USE_PUBLIC_DB=1 — connecting to the public Railway database')
+}
+
 // Now import everything else
 const { default: express } = await import('express')
 const { createAnalyzeRoute } = await import('./api.js')

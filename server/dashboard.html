@@ -669,6 +669,13 @@
     <div class="stat-grid-4" id="trending-stats"></div>
   </div>
 
+  <!-- Title Response Cache -->
+  <div class="section">
+    <h2>⚡ Response Cache</h2>
+    <p style="color:#6b7280;font-size:12px;margin:-4px 0 12px">Job analyses served from <code>seo_pages</code> instead of Claude (launched 2026-09-12). Hit rate = cached ÷ all job analyses.</p>
+    <div class="stat-grid-4" id="cache-stats"></div>
+  </div>
+
   <!-- Email Subscribers -->
   <div class="section">
     <h2>📧 Email Subscribers</h2>
@@ -911,6 +918,7 @@ async function refreshAll() {
     renderCompanyStats(events.events, eventsToday.events)
     renderCompanyFunnel(events.events)
     renderTrendingStats(events.events, eventsToday.events)
+    renderCacheStats(events.events, eventsToday.events, stats)
     renderSubscriberStats(subscribers, events.events, stats.lifetime?.total_api_calls || 0)
 
     // Top companies
@@ -1130,6 +1138,7 @@ async function loadDayDetail(date, barEl) {
         email_capture_submit: '📧 Email Capture',
         arewecooked_banner_click: '🌎 AWC Banner Click',
         arewecooked_footer_click: '🌎 AWC Footer Click',
+        cached_analyze: '⚡ Cached Analysis',
       }
       data.events.slice(0, 8).forEach(e => {
         const label = eventLabels[e.action] || e.action
@@ -1316,6 +1325,7 @@ function renderEvents(events) {
     email_capture_submit: '📧 Email Capture',
     arewecooked_banner_click: '🌎 AWC Banner Click',
     arewecooked_footer_click: '🌎 AWC Footer Click',
+    cached_analyze: '⚡ Cached Analysis',
   }
   el.innerHTML = events.map(e =>
     `<tr><td>${labels[e.action] || esc(e.action)}</td><td>${fmt(e.count)}</td></tr>`
@@ -1500,6 +1510,23 @@ function renderTrendingStats(allEvents, todayEvents) {
     <div class="stat-card"><div class="value" style="color:#22c55e">${fmt(clicks)}</div><div class="label">Chip Clicks</div></div>
     <div class="stat-card"><div class="value">${fmt(todayClicks)}</div><div class="label">Clicks Today</div></div>
     <div class="stat-card"><div class="value" style="color:#a855f7">${ctr}</div><div class="label">Click-Through Rate</div></div>
+  `
+}
+
+function renderCacheStats(allEvents, todayEvents, stats) {
+  const el = document.getElementById('cache-stats')
+  const cachedAll = (allEvents.find(e => e.action === 'cached_analyze') || {}).count || 0
+  const cachedToday = ((todayEvents || []).find(e => e.action === 'cached_analyze') || {}).count || 0
+  const analysesToday = stats.today?.api_calls || 0
+  const hitRateToday = analysesToday > 0 ? (cachedToday / analysesToday * 100).toFixed(0) + '%' : '—'
+  // Each hit skips one ~11s Sonnet call (~1.7K cached input + ~560 output tokens ≈ $0.009)
+  const savedDollars = (cachedAll * 0.009).toFixed(2)
+
+  el.innerHTML = `
+    <div class="stat-card"><div class="value" style="color:#22c55e">${fmt(cachedToday)}</div><div class="label">Cached Today</div></div>
+    <div class="stat-card"><div class="value" style="color:#a855f7">${hitRateToday}</div><div class="label">Hit Rate Today</div></div>
+    <div class="stat-card"><div class="value">${fmt(cachedAll)}</div><div class="label">Cached All-Time</div></div>
+    <div class="stat-card"><div class="value" style="color:#3b82f6">$${savedDollars}</div><div class="label">Est. API Spend Saved</div></div>
   `
 }
 
