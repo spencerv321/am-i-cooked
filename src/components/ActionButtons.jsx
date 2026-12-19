@@ -56,7 +56,7 @@ export default function ActionButtons({ jobTitle, score, status, percentile, onR
             : 'bg-white text-black hover:bg-gray-200'
         }`}
       >
-        {shared ? '✓ Copied to clipboard!' : 'Share My Result'}
+        {shared ? '✓ Copied to clipboard!' : 'Share My Ticket'}
       </button>
 
       {/* Platform buttons */}
@@ -83,7 +83,7 @@ export default function ActionButtons({ jobTitle, score, status, percentile, onR
         onClick={handleReset}
         className="text-gray-500 hover:text-gray-300 text-sm font-mono transition-colors cursor-pointer mt-1"
       >
-        ← Try another job
+        ← Send it back, try another job
       </button>
 
       {onShowLeaderboard && (

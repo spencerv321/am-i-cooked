@@ -108,13 +108,57 @@
   animation: shake 0.6s ease-in-out;
 }
 
+.ticket-shake {
+  animation: shake 0.35s ease-in-out;
+}
+
 .score-frost {
   animation: frost-pulse 2s ease-in-out infinite;
 }
 
+/* Kitchen ticket (job result page) */
+@keyframes ticket-print {
+  from { clip-path: inset(0 -24px 100% -24px); }
+  to { clip-path: inset(0 -24px 0 -24px); }
+}
+
+@keyframes stamp-slam {
+  0% { opacity: 0; transform: rotate(-20deg) scale(2.6); }
+  60% { opacity: 1; transform: rotate(-7deg) scale(0.94); }
+  100% { opacity: 1; transform: rotate(-7deg) scale(1); }
+}
+
+.ticket-print {
+  animation: ticket-print 1.4s steps(16, end) both;
+}
+
+/* Torn bottom edge */
+.ticket-paper {
+  background-color: #f6f1e3;
+  color: #1c1a17;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+}
+
+.ticket-scorched {
+  --burn: #140b05, #3a1d0c 40%, rgb(168 102 44 / 0.6) 68%, transparent;
+  background-image:
+    radial-gradient(circle 60px at 104% 100%, var(--burn)),
+    radial-gradient(circle 70px at -4% 100%, var(--burn)),
+    radial-gradient(circle 34px at 103% 190px, var(--burn)),
+    radial-gradient(circle 30px at -3% 45%, var(--burn));
+}
+
+.ticket-stamp {
+  transform: rotate(-7deg);
+  animation: stamp-slam 0.3s ease-in both;
+}
+
 /* Reduced motion — disable slide animations for accessibility */
 @media (prefers-reduced-motion: reduce) {
-  .company-pill-pulse {
+  .company-pill-pulse,
+  .ticket-print,
+  .ticket-stamp,
+  .ticket-shake {
     animation: none !important;
   }
 }

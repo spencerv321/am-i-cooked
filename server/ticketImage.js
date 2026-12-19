@@ -3,21 +3,13 @@
 // shrink the 1200x630 image to about 500px wide.
 import { Buffer } from 'buffer'
 import { scoreToStatus, scoreToEmoji } from './scoring.js'
+import { TICKET_COPY, percentileLine } from '../shared/ticketCopy.js'
 
 const WIDTH = 1200
 const HEIGHT = 630
 const RAIL = 40
 const PAPER = { x: 90, y: 24, w: 1020, bottom: 596, tooth: 20 }
 const INK = '#1c1a17'
-
-// Keyed by status, so the score boundaries stay in scoring.js.
-export const TICKET_COPY = {
-  'Raw': { ink: '#1b7a3d', extra: 'RETURNED TO KITCHEN' },
-  'Medium Rare': { ink: '#567a12', extra: 'SIDE OF NERVOUS LAUGHTER' },
-  'Medium': { ink: '#b26a00', extra: 'SIDE OF IMPOSTER SYNDROME' },
-  'Well Done': { ink: '#c2410c', extra: 'RUSH ORDER: UPDATED RESUME' },
-  'Fully Cooked': { ink: '#b3261e', extra: 'TO-GO BOX FOR YOUR DESK' },
-}
 
 // The rail, the paper with its torn edge, and burn marks when the job is fully cooked.
 function backdrop(scorched) {
@@ -56,11 +48,7 @@ export function ticketMarkup(title, score, percentile = null) {
   const status = scoreToStatus(score)
   const { ink, extra } = TICKET_COPY[status]
   const item = `1x ${title.toUpperCase()}`
-  const footer = percentile == null
-    ? 'GRATUITY NOT INCLUDED'
-    : score >= 50
-      ? `MORE COOKED THAN ${percentile}% OF JOBS`
-      : `SAFER THAN ${100 - percentile}% OF JOBS`
+  const footer = (percentileLine(score, percentile) ?? 'Gratuity not included').toUpperCase()
 
   return el('div', { display: 'flex', width: '100%', height: '100%', fontFamily: 'Geist Mono, Inter', fontWeight: 700, color: INK }, [
     { type: 'img', props: { src: backdrop(status === 'Fully Cooked'), width: WIDTH, height: HEIGHT, style: { position: 'absolute', top: 0, left: 0 } } },
@@ -75,7 +63,7 @@ export function ticketMarkup(title, score, percentile = null) {
         ]),
         dashes(),
         el('div', { display: 'block', fontSize: itemSize(item.length), lineHeight: 1.2, lineClamp: 2, wordBreak: 'break-word' }, item),
-        el('div', { fontSize: 30, marginTop: 4, paddingLeft: 36 }, `+ ${extra}`),
+        el('div', { fontSize: 30, marginTop: 4, paddingLeft: 36 }, `+ ${extra.toUpperCase()}`),
       ]),
       row({}, [
         el('span', { fontFamily: 'Inter', fontWeight: 900, fontSize: score === 100 ? 170 : 210, lineHeight: 0.9, letterSpacing: '-8px' }, String(score)),

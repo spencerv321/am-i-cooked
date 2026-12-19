@@ -108,7 +108,7 @@ Share URLs:
 - Companies: `/company/:name/:score/:status` — bots get OG HTML, humans get 302 to `/?company=name`
 - Compare: `/c/:t1/:s1/:st1/vs/:t2/:s2/:st2` — same bot/human split
 
-**Job share image = kitchen ticket** (`server/ticketImage.js`): the result printed as an order slip with a stamped status, one fixed joke per status (`TICKET_COPY`), and burn marks for Fully Cooked. The status comes from the score, not the URL. The compare, company and watch images still use the older dark design. The design is deliberately tongue in cheek; keep it that way. Bump `&v=N` in `share.js` and `seo.js` when it changes.
+**Job share image = kitchen ticket** (`server/ticketImage.js`): the result printed as an order slip with a stamped status, one fixed joke per status (`TICKET_COPY` in `shared/ticketCopy.js`), and burn marks for Fully Cooked. The status comes from the score, not the URL. The compare, company and watch images still use the older dark design. The design is deliberately tongue in cheek; keep it that way. The job result page (`src/components/Ticket.jsx`) is the same ticket in full: hot take = "Chef's note", at-risk tasks = "86'd or running low", safe tasks = "Still on the menu". `tldr` is still returned and shown on `/jobs/` pages but not on the ticket. Bump `&v=N` in `share.js` and `seo.js` when it changes.
 
 ### Analytics Architecture
 Analytics uses a dual-mode system: PostgreSQL when `DATABASE_URL` is set, in-memory fallback when it's not (local dev). All DB writes are fire-and-forget (`.catch()` only) to avoid blocking the request. Active visitors are always tracked in-memory with a 5-minute TTL.
@@ -217,6 +217,8 @@ am-i-cooked/
 │   ├── ticket-image.test.js     # Ticket share image renders for every status and odd titles
 │   └── share-sanitize.test.js   # Share page input sanitization
 │
+├── shared/ticketCopy.js         # Ticket jokes + ink colors, imported by both server and frontend
+│
 ├── src/
 │   ├── main.jsx                 # React entry point (StrictMode + ErrorBoundary)
 │   ├── App.jsx                  # Root component, mode ('job'|'compare'|'company') + state machine
@@ -226,15 +228,14 @@ am-i-cooked/
 │   │   ├── ErrorBoundary.jsx    # Top-level error boundary (on-brand crash screen + reload)
 │   │   ├── TrendingChips.jsx    # "Trending today" chip strip on idle job view (hides if <3 titles)
 │   │   ├── LoadingState.jsx     # Rotating quips with cooking animation
-│   │   ├── ResultCard.jsx       # Staggered reveal of all job result sections
+│   │   ├── ResultCard.jsx       # Job result: Ticket + share buttons
+│   │   ├── Ticket.jsx           # Job result as a kitchen ticket (prints, counts up, gets stamped)
 │   │   ├── CompareResult.jsx    # Side-by-side job comparison result
 │   │   ├── CompanyResultCard.jsx # Company analysis result with 5-dimension breakdown
 │   │   ├── DimensionCard.jsx    # One company dimension — now/2028 scores, expandable analysis
 │   │   ├── ScoreDisplay.jsx     # Animated score counter, confetti (≥90), shake (≥70), frost (≤19)
 │   │   ├── StatusBadge.jsx      # Colored status pill (e.g., "🔥 WELL DONE")
-│   │   ├── HotTake.jsx          # Blockquote with the AI's punchy one-liner
-│   │   ├── TaskBreakdown.jsx    # At-risk and safe tasks with risk badges
-│   │   ├── TldrSection.jsx      # Summary card
+│   │   ├── HotTake.jsx          # Blockquote one-liner (company result only)
 │   │   ├── ActionButtons.jsx    # Share (clipboard/native), X, LinkedIn, try again, leaderboard link
 │   │   ├── CompanyActionButtons.jsx # Share buttons for company analysis
 │   │   ├── Leaderboard.jsx      # 3-tab leaderboard (Most Cooked, Least Cooked, Most Popular)
@@ -244,6 +245,7 @@ am-i-cooked/
 │   │   └── useScoreAnimation.js # requestAnimationFrame counter with cubic-out easing (2s)
 │   ├── lib/
 │   │   ├── api.js               # trackEvent, fetchLeaderboard, fetchTrending, analyzeJob, analyzeCompany
+│   │   ├── confetti.js          # Confetti bursts for scores ≥90
 │   │   └── shareText.js         # Share URL builders, clipboard, native share (jobs + companies + challenge)
 │   └── constants/
 │       └── loadingQuips.js      # 12 rotating loading messages

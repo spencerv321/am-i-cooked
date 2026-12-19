@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useScoreAnimation } from '../hooks/useScoreAnimation'
+import { fireCookedConfetti } from '../lib/confetti'
 
 function getScoreColor(score) {
   const hue = 120 - (score / 100) * 120
@@ -24,25 +25,7 @@ export default function ScoreDisplay({ score, label }) {
   useEffect(() => {
     if (animationDone && score >= 90 && !confettiFired.current) {
       confettiFired.current = true
-      import('canvas-confetti').then((mod) => {
-        const confetti = mod.default
-        // Fire burst
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.3 },
-          colors: ['#ef4444', '#f97316', '#eab308', '#ff6b6b', '#ff8c00'],
-        })
-        // Second burst slightly delayed
-        setTimeout(() => {
-          confetti({
-            particleCount: 50,
-            spread: 100,
-            origin: { y: 0.4 },
-            colors: ['#ef4444', '#f97316', '#eab308'],
-          })
-        }, 200)
-      })
+      fireCookedConfetti()
     }
   }, [animationDone, score])
 
