@@ -1,5 +1,15 @@
 const SITE_URL = 'https://amicooked.io'
 
+// Goes by sound, not spelling: "an HR manager", "a UX designer", "a union rep".
+const SOUNDS_LIKE_CONSONANT = /^(uni(?!n|m)|us(e|a)|ut[ie]|uro|ux|ui|uk|uber|eu|ewe|one|once)/i
+const SOUNDS_LIKE_VOWEL = /^([aeiou]|hon(est|or|our)|hour|heir|(hr|hvac|mri|mba|mma|nba|nfl|nhl|ngo|seo|sem|sql|sre|sdr|sdet|fbi|rn|lpn|lvn|rv|x-?ray|md|mc|mp|np|sat)\b)/i
+
+export function withArticle(title) {
+  const t = title.trim()
+  const article = SOUNDS_LIKE_VOWEL.test(t) && !SOUNDS_LIKE_CONSONANT.test(t) ? 'an' : 'a'
+  return `${article} ${title}`
+}
+
 // Build percentile snippet for share text (returns empty string if no percentile)
 function percentileSnippet(score, percentile, type = 'job') {
   if (percentile == null) return ''
@@ -36,21 +46,21 @@ function buildComparePath(title1, score1, status1, title2, score2, status2, ref 
 export function getShareUrl(jobTitle, score, status, percentile) {
   const shareUrl = buildSharePath(jobTitle, score, status, 'twitter')
   const pct = percentileSnippet(score, percentile)
-  const text = `Am I Cooked? My job as a ${jobTitle} scored ${score}/100${pct} 🔥\n\nFind out if AI is coming for your job:`
+  const text = `Am I Cooked? My job as ${withArticle(jobTitle)} scored ${score}/100${pct} 🔥\n\nFind out if AI is coming for your job:`
   return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`
 }
 
 export function getLinkedInShareUrl(jobTitle, score, status, percentile) {
   const shareUrl = buildSharePath(jobTitle, score, status, 'linkedin')
   const pct = percentileSnippet(score, percentile)
-  const text = `According to amicooked.io, my role as a ${jobTitle} has a ${score}/100 AI disruption score${pct}. What do you think — is this accurate?\n\nCheck your own score:`
+  const text = `According to amicooked.io, my role as ${withArticle(jobTitle)} has a ${score}/100 AI disruption score${pct}. What do you think — is this accurate?\n\nCheck your own score:`
   return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}&summary=${encodeURIComponent(text)}`
 }
 
 export function getCopyText(jobTitle, score, status, percentile) {
   const shareUrl = buildSharePath(jobTitle, score, status, 'copy')
   const pct = percentileSnippet(score, percentile)
-  return `Am I Cooked? My job as a ${jobTitle} scored ${score}/100${pct} 🔥\n\nFind out if AI is coming for your job: ${shareUrl}`
+  return `Am I Cooked? My job as ${withArticle(jobTitle)} scored ${score}/100${pct} 🔥\n\nFind out if AI is coming for your job: ${shareUrl}`
 }
 
 export function canNativeShare() {
@@ -64,7 +74,7 @@ export async function nativeShare(jobTitle, score, status, percentile) {
   try {
     await navigator.share({
       title: 'Am I Cooked?',
-      text: `My job as a ${jobTitle} scored ${score}/100${pct} 🔥 Find out if AI is coming for your job:`,
+      text: `My job as ${withArticle(jobTitle)} scored ${score}/100${pct} 🔥 Find out if AI is coming for your job:`,
       url: shareUrl,
     })
     return true

@@ -215,6 +215,7 @@ am-i-cooked/
 │   ├── client-ip.test.js        # Visitor address resolution behind Railway
 │   ├── curated-jobs.test.js     # Public-list allowlist + company blocklist
 │   ├── ticket-image.test.js     # Ticket share image renders for every status and odd titles
+│   ├── share-text.test.js       # a/an and wording in share messages
 │   └── share-sanitize.test.js   # Share page input sanitization
 │
 ├── shared/ticketCopy.js         # Ticket jokes + ink colors, imported by both server and frontend
