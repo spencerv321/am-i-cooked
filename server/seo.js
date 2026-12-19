@@ -515,18 +515,43 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
     text-align: center;
     margin: 32px 0;
   }
-  .cta a {
-    display: inline-block;
+  .cta h2 {
+    color: #f5f5f5;
+    font-size: 22px;
+    line-height: 1.25;
+    margin-bottom: 14px;
+  }
+  .cta form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .cta input {
+    flex: 1 1 240px;
+    min-width: 0;
+    background: #141414;
+    border: 1px solid #333;
+    border-radius: 12px;
+    color: #f5f5f5;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    padding: 14px 16px;
+  }
+  .cta input:focus { outline: 2px solid #f59e0b; outline-offset: 1px; }
+  .cta button {
+    flex: 1 0 auto;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
     background: #f59e0b;
     color: #0a0a0a;
     font-weight: 700;
     font-size: 16px;
     padding: 14px 32px;
     border-radius: 12px;
-    text-decoration: none;
     transition: background 0.2s;
   }
-  .cta a:hover { background: #d97706; }
+  .cta button:hover { background: #d97706; }
   .cta p {
     color: #6b7280;
     font-size: 13px;
@@ -584,7 +609,11 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
   ${dimensionBreakdownHtml}
 
   <div class="cta">
-    <a href="/?job=${encodeURIComponent(title)}" onclick="fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'seo_page_cta_click'})})">Check YOUR Job →</a>
+    <h2>Enough about them. How cooked are you?</h2>
+    <form action="/" method="get" onsubmit="fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'seo_page_cta_click'}),keepalive:true})">
+      <input type="text" name="job" placeholder="Enter your job title..." aria-label="Your job title" maxlength="80" required pattern=".*\\S.*">
+      <button type="submit">Find Out →</button>
+    </form>
     <p>Free, instant AI disruption analysis</p>
   </div>
 

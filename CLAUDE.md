@@ -80,7 +80,7 @@ Company analyses are stored in the `analyses` table with `type='company'`.
 `/watch` and `/watch/:job`: Claude does one fixed, hand-written task per job live, then the viewer votes "cooked" or "not even close". Kept apart from the main app: `src/main.jsx` lazy-loads `src/watch/` by path. `server/watchJobs.js` holds the 10 jobs, prompts and model choice; `server/watch.js` streams newline-delimited JSON from `POST /api/watch/:id/run` (known ids only, shares the rate limits and global cap) and takes votes at `POST /api/watch/:id/react`. **Votes are in memory and reset on restart**; each is also logged as a `[watch]` line. No dashboard section yet. `server/watchPage.js` swaps the title and preview tags into the built `index.html`; the preview image is `/api/og/watch?job=`. Uses Haiku 5.5 with thinking on: turning thinking off broke the arithmetic. Read outputs with `node scripts/test-watch.js --out=<dir>` (about 1 cent for all 10).
 
 ### App Mode System
-`App.jsx` now has a `mode` state: `'job' | 'compare' | 'company'`. App states expanded to include `'company-loading'` and `'company-result'`. URL params: `?job=` (job mode), `?company=` (company mode), `?compare=` (compare mode).
+`App.jsx` now has a `mode` state: `'job' | 'compare' | 'company'`. App states expanded to include `'company-loading'` and `'company-result'`. URL params: `?job=` (job mode), `?friend=&score=` (shared-link landing), `?company=` (company mode), `?compare=` (compare mode).
 
 A dismissible launch banner ("Is your company cooked?") appears at the top for the Company Cooked feature launch.
 
@@ -104,7 +104,7 @@ The SYSTEM_PROMPT has carefully aligned score ranges, 10 calibration anchors (fi
 
 ### Share Flow (OG Cards)
 Share URLs:
-- Jobs: `/r/:title/:score/:status` — bots get OG HTML, humans get 302 to `/?job=title`
+- Jobs: `/r/:title/:score/:status` — bots get OG HTML, humans get 302 to `/?friend=title&score=N`, which shows the sharer's ticket and an empty job input (`FriendLanding.jsx`). Don't send them to `?job=`: that runs the sharer's job and calls it "Your Score"
 - Companies: `/company/:name/:score/:status` — bots get OG HTML, humans get 302 to `/?company=name`
 - Compare: `/c/:t1/:s1/:st1/vs/:t2/:s2/:st2` — same bot/human split
 
@@ -433,7 +433,8 @@ trending_impression, trending_click,
 personalized_analyze,
 arewecooked_banner_click, arewecooked_footer_click,
 cached_analyze,
-watch_start, watch_complete, watch_vote_cooked, watch_vote_not_close, watch_share, watch_home_click
+watch_start, watch_complete, watch_vote_cooked, watch_vote_not_close, watch_share, watch_home_click,
+friend_landing_view, friend_landing_submit, friend_landing_see_job
 ```
 
 ## New Feature Analytics Checklist

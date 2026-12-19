@@ -397,11 +397,11 @@ export function sharePageHandler(req, res) {
 
   const ua = req.get('user-agent') || ''
 
-  // Human visitors → redirect to SPA with ?job= prefill (preserve ref for attribution)
+  // Human visitors → the friend landing page: sharer's ticket plus an empty job input.
+  // Not ?job=, which would run the sharer's job and label it "Your Score".
   if (!isBot(ua)) {
-    const jobParam = encodeURIComponent(title)
     const ref = req.query.ref ? `&ref=${encodeURIComponent(req.query.ref)}` : ''
-    return res.redirect(302, `${SITE_URL}/?job=${jobParam}${ref}`)
+    return res.redirect(302, `${SITE_URL}/?friend=${encodeURIComponent(title)}&score=${score}${ref}`)
   }
 
   // Bot/crawler → serve HTML with dynamic OG tags

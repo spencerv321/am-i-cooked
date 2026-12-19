@@ -635,6 +635,13 @@
     <div class="funnel-container" id="compare-funnel"></div>
   </div>
 
+  <!-- Friend landing (shared links) -->
+  <div class="section">
+    <h2>🎟️ Shared Link Landing</h2>
+    <div class="stat-grid-4" id="friend-stats" style="margin-bottom:16px"></div>
+    <div class="funnel-container" id="friend-funnel"></div>
+  </div>
+
   <!-- SEO Pages -->
   <div class="section">
     <h2>🔍 SEO Pages</h2>
@@ -902,6 +909,7 @@ async function refreshAll() {
     // Compare mode stats + funnel
     renderCompareStats(events.events, eventsToday.events, stats)
     renderCompareFunnel(events.events)
+    renderFriendLanding(events.events, eventsToday.events)
     renderSeoStats(events.events, eventsToday.events)
     renderSeoFunnel(events.events)
     renderBannerStats(events.events, eventsToday.events)
@@ -1131,6 +1139,9 @@ async function loadDayDetail(date, barEl) {
         arewecooked_banner_click: '🌎 AWC Banner Click',
         arewecooked_footer_click: '🌎 AWC Footer Click',
         cached_analyze: '⚡ Cached Analysis',
+        friend_landing_view: '🎟️ Friend Link Landing',
+        friend_landing_submit: '🎟️ Friend Link → Own Job',
+        friend_landing_see_job: '🎟️ Friend Link → Their Job',
       }
       data.events.slice(0, 8).forEach(e => {
         const label = eventLabels[e.action] || e.action
@@ -1319,6 +1330,9 @@ function renderEvents(events) {
     arewecooked_banner_click: '🌎 AWC Banner Click',
     arewecooked_footer_click: '🌎 AWC Footer Click',
     cached_analyze: '⚡ Cached Analysis',
+    friend_landing_view: '🎟️ Friend Link Landing',
+    friend_landing_submit: '🎟️ Friend Link → Own Job',
+    friend_landing_see_job: '🎟️ Friend Link → Their Job',
   }
   el.innerHTML = events.map(e =>
     `<tr><td>${labels[e.action] || esc(e.action)}</td><td>${fmt(e.count)}</td></tr>`
@@ -1408,6 +1422,26 @@ function renderCompareFunnel(events) {
   ], submits)
 }
 
+function renderFriendLanding(allEvents, todayEvents) {
+  const count = (list, action) => ((list || []).find(e => e.action === action) || {}).count || 0
+  const views = count(allEvents, 'friend_landing_view')
+  const submits = count(allEvents, 'friend_landing_submit')
+  const seeJob = count(allEvents, 'friend_landing_see_job')
+  const rate = views > 0 ? (submits / views * 100).toFixed(1) + '%' : '—'
+
+  document.getElementById('friend-stats').innerHTML = `
+    <div class="stat-card"><div class="value" style="color:#3b82f6">${fmt(views)}</div><div class="label">Landings</div></div>
+    <div class="stat-card"><div class="value">${fmt(count(todayEvents, 'friend_landing_view'))}</div><div class="label">Landings Today</div></div>
+    <div class="stat-card"><div class="value">${fmt(submits)}</div><div class="label">Checked Own Job</div></div>
+    <div class="stat-card"><div class="value" style="color:#22c55e">${rate}</div><div class="label">Landing → Own Job</div></div>
+  `
+  renderFunnel('friend-funnel', [
+    { label: 'Landings', value: views, color: '#3b82f6' },
+    { label: 'Checked Own Job', value: submits, color: '#22c55e' },
+    { label: 'Looked At Theirs', value: seeJob, color: '#a855f7' },
+  ], views)
+}
+
 function renderSeoStats(allEvents, todayEvents) {
   const el = document.getElementById('seo-stats')
   const views = (allEvents.find(e => e.action === 'seo_page_view') || {}).count || 0
@@ -1419,7 +1453,7 @@ function renderSeoStats(allEvents, todayEvents) {
   el.innerHTML = `
     <div class="stat-card"><div class="value" style="color:#3b82f6">${fmt(views)}</div><div class="label">SEO Page Views</div></div>
     <div class="stat-card"><div class="value">${fmt(todayViews)}</div><div class="label">SEO Views Today</div></div>
-    <div class="stat-card"><div class="value" style="color:#22c55e">${ctaRate}</div><div class="label">CTA Click Rate</div></div>
+    <div class="stat-card"><div class="value" style="color:#22c55e">${ctaRate}</div><div class="label">Own Job Rate</div></div>
   `
 }
 
@@ -1429,7 +1463,7 @@ function renderSeoFunnel(events) {
   const relatedClicks = (events.find(e => e.action === 'seo_page_related_click') || {}).count || 0
   renderFunnel('seo-funnel', [
     { label: 'SEO Views', value: views, color: '#3b82f6' },
-    { label: 'CTA Clicks', value: ctaClicks, color: '#22c55e' },
+    { label: 'Checked Own Job', value: ctaClicks, color: '#22c55e' },
     { label: 'Related Clicks', value: relatedClicks, color: '#a855f7' },
   ], views)
 }

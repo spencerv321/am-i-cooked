@@ -9,12 +9,17 @@ import CompanyResultCard from './components/CompanyResultCard'
 import Leaderboard from './components/Leaderboard'
 import LiveFeed from './components/LiveFeed'
 import TrendingChips from './components/TrendingChips'
+import FriendLanding from './components/FriendLanding'
+import { parseFriend, friendVerdict } from './lib/friend'
 import Footer from './components/Footer'
 
-// Read ?job= or ?compare= or ?company= query param synchronously so it's available on first render
+// Read ?friend=, ?job=, ?compare= or ?company= query param synchronously so it's available on first render
 function getInitialParams() {
   const params = new URLSearchParams(window.location.search)
-  const job = params.get('job')
+  const friend = parseFriend(params)
+  // Leave ?friend= in the address bar so a reload keeps the shared ticket
+  if (friend) return { job1: '', job2: '', company: '', friend }
+  const job = params.get('job') || params.get('friend')
   const compare = params.get('compare')
   const company = params.get('company')
   if (job || compare || company) {
@@ -59,7 +64,7 @@ function TopBanner({ onDismiss }) {
 function App() {
   const [initial] = useState(getInitialParams)
   const [mode, setMode] = useState(initial.company ? 'company' : 'job')
-  const [appState, setAppState] = useState('idle')
+  const [appState, setAppState] = useState(initial.friend ? 'friend' : 'idle')
   const [jobTitle, setJobTitle] = useState(initial.job1)
   const [resultData, setResultData] = useState(null)
   const [error, setError] = useState(null)
@@ -156,6 +161,7 @@ function App() {
   }, [appState])
 
   const handleReset = () => {
+    if (initial.friend) window.history.replaceState({}, '', window.location.pathname)
     setAppState('idle')
     setResultData(null)
     setCompareData(null)
@@ -200,7 +206,7 @@ function App() {
   const isResult = appState === 'result'
   const isCompareResult = appState === 'compare-result'
   const isCompanyResult = appState === 'company-result'
-  const showBanner = !bannerDismissed
+  const showBanner = !bannerDismissed && appState !== 'friend'
 
   return (
     <div
@@ -229,8 +235,18 @@ function App() {
       )}
       {(appState === 'loading' || appState === 'compare-loading') && <LoadingState mode="job" />}
       {appState === 'company-loading' && <LoadingState mode="company" />}
+      {appState === 'friend' && (
+        <FriendLanding friend={initial.friend} onSubmit={handleSubmit} onGoHome={handleReset} />
+      )}
       {isResult && resultData && (
-        <ResultCard data={resultData} jobTitle={jobTitle} onReset={handleReset} onShowLeaderboard={handleShowLeaderboard} onSwitchToCompany={handleSwitchToCompany} />
+        <>
+          {initial.friend && jobTitle !== initial.friend.title && (
+            <p className="text-gray-300 text-base text-center text-balance max-w-lg mb-4 animate-fade-in">
+              {friendVerdict(initial.friend, resultData.score)}
+            </p>
+          )}
+          <ResultCard data={resultData} jobTitle={jobTitle} onReset={handleReset} onShowLeaderboard={handleShowLeaderboard} onSwitchToCompany={handleSwitchToCompany} />
+        </>
       )}
       {isCompareResult && compareData && (
         <CompareResult data={compareData} onReset={handleReset} onShowLeaderboard={handleShowLeaderboard} />
