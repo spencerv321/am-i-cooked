@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url'
 import satori from 'satori'
 import { Resvg } from '@resvg/resvg-js'
 import { isBot } from './bot-detection.js'
+import { getWatchJob } from './watchJobs.js'
+import { watchHeadline } from './watchPage.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SITE_URL = 'https://amicooked.io'
@@ -1008,5 +1010,50 @@ export async function companyOgImageHandler(req, res) {
   } catch (err) {
     console.error('[share] Company OG image generation failed:', err.message)
     res.redirect(302, `${SITE_URL}/og-image.png`)
+  }
+}
+
+// Preview card for /watch and /watch/:job. Known jobs only, so at most 11 images are ever drawn.
+async function generateWatchOgImage(job) {
+  const cacheKey = `watch|${job?.id || ''}`
+  if (imageCache.has(cacheKey)) return imageCache.get(cacheKey)
+
+  const el = (style, children) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children } })
+  const pill = (emoji, label) => el({
+    alignItems: 'center', gap: '16px', padding: '18px 32px', borderRadius: '16px',
+    border: '2px solid #4b5563', fontSize: '34px', fontWeight: 700, color: '#ffffff',
+  }, [el({}, emoji), el({}, label)])
+
+  const markup = el({
+    width: '100%', height: '100%', boxSizing: 'border-box', padding: '64px 72px',
+    flexDirection: 'column', justifyContent: 'space-between', background: '#0a0a0a', fontFamily: 'Inter',
+  }, [
+    el({ fontSize: '30px', fontWeight: 700, color: '#a3a3a3' }, 'Am I Cooked?'),
+    el({ fontSize: '100px', fontWeight: 900, color: '#ffffff', lineHeight: 1.05, letterSpacing: '-3px' }, watchHeadline(job)),
+    el({ gap: '24px' }, [pill('💀', 'Cooked'), pill('🧊', 'Not even close')]),
+  ])
+
+  const svg = await satori(markup, {
+    width: 1200,
+    height: 630,
+    graphemeImages,
+    fonts: [
+      { name: 'Inter', data: interBold, weight: 700, style: 'normal' },
+      { name: 'Inter', data: interBlack, weight: 900, style: 'normal' },
+    ],
+  })
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 } }).render().asPng()
+  cacheSet(cacheKey, png)
+  return png
+}
+
+export async function watchOgImageHandler(req, res) {
+  try {
+    const png = await generateWatchOgImage(getWatchJob(req.query.job))
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' })
+    res.send(png)
+  } catch (err) {
+    console.error('[og] watch image failed:', err.message)
+    res.redirect(302, '/og-image.png')
   }
 }

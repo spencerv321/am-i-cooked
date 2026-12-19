@@ -76,8 +76,8 @@ Response also includes: `overall_score`, `overall_status`, `hot_take`, `summary`
 
 Company analyses are stored in the `analyses` table with `type='company'`.
 
-### "Watch AI do your job" (prototype, not validated)
-`/watch` and `/watch/:job`: Claude does one fixed, hand-written task per job live, then the viewer votes "cooked" or "not even close". Kept apart from the main app: `src/main.jsx` lazy-loads `src/watch/` by path. `server/watchJobs.js` holds the 10 jobs, prompts and model choice; `server/watch.js` streams newline-delimited JSON from `POST /api/watch/:id/run` (known ids only, shares the rate limits and global cap) and takes votes at `POST /api/watch/:id/react`. **Votes are in memory and reset on restart**; each is also logged as a `[watch]` line. No dashboard section yet. Uses Haiku 5.5 with thinking on: turning thinking off broke the arithmetic. Read outputs with `node scripts/test-watch.js --out=<dir>` (about 1 cent for all 10).
+### "Watch AI do your job" (live since 2026-12-19, not yet validated)
+`/watch` and `/watch/:job`: Claude does one fixed, hand-written task per job live, then the viewer votes "cooked" or "not even close". Kept apart from the main app: `src/main.jsx` lazy-loads `src/watch/` by path. `server/watchJobs.js` holds the 10 jobs, prompts and model choice; `server/watch.js` streams newline-delimited JSON from `POST /api/watch/:id/run` (known ids only, shares the rate limits and global cap) and takes votes at `POST /api/watch/:id/react`. **Votes are in memory and reset on restart**; each is also logged as a `[watch]` line. No dashboard section yet. `server/watchPage.js` swaps the title and preview tags into the built `index.html`; the preview image is `/api/og/watch?job=`. Uses Haiku 5.5 with thinking on: turning thinking off broke the arithmetic. Read outputs with `node scripts/test-watch.js --out=<dir>` (about 1 cent for all 10).
 
 ### App Mode System
 `App.jsx` now has a `mode` state: `'job' | 'compare' | 'company'`. App states expanded to include `'company-loading'` and `'company-result'`. URL params: `?job=` (job mode), `?company=` (company mode), `?compare=` (compare mode).
@@ -424,7 +424,7 @@ trending_impression, trending_click,
 personalized_analyze,
 arewecooked_banner_click, arewecooked_footer_click,
 cached_analyze,
-watch_start, watch_complete, watch_vote_cooked, watch_vote_not_close, watch_share
+watch_start, watch_complete, watch_vote_cooked, watch_vote_not_close, watch_share, watch_home_click
 ```
 
 ## New Feature Analytics Checklist

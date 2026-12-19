@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { trackEvent } from '../lib/api'
 
 function JobCounter({ mode = 'job' }) {
   const [data, setData] = useState(null)
@@ -209,6 +210,20 @@ export default function InputSection({ onSubmit, onCompare, onCompanySubmit, err
           </div>
         )}
       </form>
+
+      {!isCompany && !compareMode && (
+        <a
+          href="/watch"
+          onClick={() => trackEvent('watch_home_click')}
+          className="group mt-5 w-full flex items-center justify-between gap-4 rounded-lg border border-dark-border bg-dark-card px-4 py-3 text-left hover:border-gray-500 transition-colors"
+        >
+          <span>
+            <span className="block font-bold text-white">Watch AI do your job</span>
+            <span className="block text-sm text-gray-400">One real task, live. You judge it.</span>
+          </span>
+          <span className="text-gray-400 group-hover:text-white transition-colors" aria-hidden="true">→</span>
+        </a>
+      )}
 
       {/* Compare toggle — job mode only */}
       {!isCompany && (

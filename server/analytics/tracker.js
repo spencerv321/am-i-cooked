@@ -522,7 +522,7 @@ export class Analytics {
       'personalized_analyze',
       'arewecooked_banner_click', 'arewecooked_footer_click',
       'cached_analyze',
-      'watch_start', 'watch_complete', 'watch_vote_cooked', 'watch_vote_not_close', 'watch_share',
+      'watch_start', 'watch_complete', 'watch_vote_cooked', 'watch_vote_not_close', 'watch_share', 'watch_home_click',
     ]
     const cleaned = action.toLowerCase().trim()
     if (!validActions.includes(cleaned)) return

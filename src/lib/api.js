@@ -3,6 +3,7 @@ export function trackEvent(action) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action }),
+    keepalive: true, // survive clicks that navigate away
   }).catch(() => {})
 }
 
