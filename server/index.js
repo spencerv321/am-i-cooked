@@ -54,7 +54,8 @@ const { default: cors } = await import('cors')
 const app = express()
 const PORT = process.env.PORT || 3001
 
-// Railway runs behind a reverse proxy — trust only the first proxy hop
+// Railway runs behind a reverse proxy. Don't use req.ip for the visitor's address —
+// it resolves to Railway's edge. Use getClientIp() from ./clientIp.js.
 app.set('trust proxy', 1)
 
 // CORS — only allow requests from our own domain (and localhost for dev)

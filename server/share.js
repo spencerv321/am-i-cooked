@@ -85,6 +85,7 @@ async function generateOgImage(title, score, status, percentile = null) {
       style: {
         width: '100%',
         height: '100%',
+        boxSizing: 'border-box', // satori ≥0.34 adds padding outside the box without this
         background: '#0a0a0a',
         display: 'flex',
         flexDirection: 'column',
@@ -399,6 +400,7 @@ async function generateCompareOgImage(title1, score1, status1, title2, score2, s
       style: {
         width: '100%',
         height: '100%',
+        boxSizing: 'border-box', // satori ≥0.34 adds padding outside the box without this
         background: '#0a0a0a',
         display: 'flex',
         flexDirection: 'column',
@@ -715,6 +717,7 @@ async function generateCompanyOgImage(name, score, status, percentile = null) {
       style: {
         width: '100%',
         height: '100%',
+        boxSizing: 'border-box', // satori ≥0.34 adds padding outside the box without this
         background: '#0a0a0a',
         display: 'flex',
         flexDirection: 'column',

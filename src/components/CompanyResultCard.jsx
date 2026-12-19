@@ -24,7 +24,7 @@ const DIMENSION_ORDER = [
   'market_viability',
 ]
 
-export default function CompanyResultCard({ data, companyName, onReset, onSwitchToJob, onAnimationDone }) {
+export default function CompanyResultCard({ data, companyName, onReset, onSwitchToJob }) {
   const handleCrosslink = () => {
     trackEvent('company_crosslink_job')
     onSwitchToJob()
@@ -33,7 +33,7 @@ export default function CompanyResultCard({ data, companyName, onReset, onSwitch
   return (
     <div className="max-w-lg w-full flex flex-col items-center gap-4 sm:gap-6 pb-24">
       <AnimateIn delay={0}>
-        <ScoreDisplay score={data.overall_score} onAnimationDone={onAnimationDone} label="Disruption Score" />
+        <ScoreDisplay score={data.overall_score} label="Disruption Score" />
       </AnimateIn>
 
       <AnimateIn delay={200}>

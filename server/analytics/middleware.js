@@ -1,5 +1,6 @@
 import geoip from 'geoip-lite'
 import { isBot } from '../bot-detection.js'
+import { getClientIp } from '../clientIp.js'
 
 const STATIC_EXTENSIONS = new Set([
   'js', 'css', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico',
@@ -82,7 +83,7 @@ export function analyticsMiddleware(tracker) {
       }
     }
 
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown'
+    const ip = getClientIp(req)
 
     // Skip excluded IPs (owner traffic)
     if (excludedIPs.has(ip)) {

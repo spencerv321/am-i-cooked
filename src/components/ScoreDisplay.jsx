@@ -6,7 +6,7 @@ function getScoreColor(score) {
   return `hsl(${hue}, 80%, 50%)`
 }
 
-export default function ScoreDisplay({ score, onAnimationDone, label }) {
+export default function ScoreDisplay({ score, label }) {
   const animatedScore = useScoreAnimation(score)
   const color = getScoreColor(animatedScore)
   const [animationDone, setAnimationDone] = useState(false)
@@ -16,7 +16,6 @@ export default function ScoreDisplay({ score, onAnimationDone, label }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       setAnimationDone(true)
-      onAnimationDone?.()
     }, 2100) // slightly after the 2s animation
     return () => clearTimeout(timer)
   }, [score])

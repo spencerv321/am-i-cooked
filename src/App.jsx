@@ -8,7 +8,6 @@ import CompareResult from './components/CompareResult'
 import CompanyResultCard from './components/CompanyResultCard'
 import Leaderboard from './components/Leaderboard'
 import LiveFeed from './components/LiveFeed'
-import StickyShareCTA from './components/StickyShareCTA'
 import TrendingChips from './components/TrendingChips'
 import Footer from './components/Footer'
 
@@ -65,7 +64,6 @@ function App() {
   const [resultData, setResultData] = useState(null)
   const [error, setError] = useState(null)
 
-  const [scoreAnimDone, setScoreAnimDone] = useState(false)
   const [bannerDismissed, setBannerDismissed] = useState(false)
 
   // Compare mode state
@@ -91,7 +89,6 @@ function App() {
   const handleSubmit = async (title, description = '') => {
     setJobTitle(title)
     setAppState('loading')
-    setScoreAnimDone(false)
     setError(null)
     window.location.hash = ''
     try {
@@ -127,7 +124,6 @@ function App() {
     trackEvent('company_analyze')
     setCompanyName(name)
     setAppState('company-loading')
-    setScoreAnimDone(false)
     setError(null)
     window.location.hash = ''
     try {
@@ -164,7 +160,6 @@ function App() {
     setResultData(null)
     setCompareData(null)
     setCompanyData(null)
-    setScoreAnimDone(false)
     setJobTitle('')
     setCompareJobs({ job1: '', job2: '' })
     setCompanyName('')
@@ -235,15 +230,7 @@ function App() {
       {(appState === 'loading' || appState === 'compare-loading') && <LoadingState mode="job" />}
       {appState === 'company-loading' && <LoadingState mode="company" />}
       {isResult && resultData && (
-        <>
-          <ResultCard data={resultData} jobTitle={jobTitle} onReset={handleReset} onShowLeaderboard={handleShowLeaderboard} onAnimationDone={() => setScoreAnimDone(true)} onSwitchToCompany={handleSwitchToCompany} />
-          <StickyShareCTA
-            jobTitle={jobTitle}
-            score={resultData.score}
-            status={resultData.status}
-            visible={scoreAnimDone}
-          />
-        </>
+        <ResultCard data={resultData} jobTitle={jobTitle} onReset={handleReset} onShowLeaderboard={handleShowLeaderboard} onSwitchToCompany={handleSwitchToCompany} />
       )}
       {isCompareResult && compareData && (
         <CompareResult data={compareData} onReset={handleReset} onShowLeaderboard={handleShowLeaderboard} />
@@ -254,7 +241,7 @@ function App() {
           companyName={companyName}
           onReset={handleReset}
           onSwitchToJob={handleSwitchToJob}
-          onAnimationDone={() => setScoreAnimDone(true)}
+         
         />
       )}
       {appState === 'leaderboard' && (

@@ -3,6 +3,8 @@ import { broadcast } from './analytics/livefeed.js'
 import { SYSTEM_PROMPT } from './prompt.js'
 import { computeScore, scoreToStatus, scoreToEmoji, validateDimensions } from './scoring.js'
 import { slugify, getCategoryForJob } from './seo.js'
+import { getClientIp } from './clientIp.js'
+import { isPublicTitle } from './curatedJobs.js'
 
 // Excluded IPs (same list as middleware — shared via env var)
 export function getExcludedIPs() {
@@ -208,7 +210,7 @@ export function createAnalyzeRoute(tracker) {
   return async function analyzeRoute(req, res) {
     try {
       // Per-IP rate limit (per-minute + daily) — applies to cached responses too
-      const ip = req.ip || req.socket?.remoteAddress || 'unknown'
+      const ip = getClientIp(req)
       const limitHit = checkRateLimit(ip)
       if (limitHit) {
         return res.status(429).json({ error: RATE_LIMIT_MESSAGES[limitHit] })
@@ -236,7 +238,7 @@ export function createAnalyzeRoute(tracker) {
         if (!excludedIPs.has(ip)) {
           tracker.recordApiCall(ip, sanitized, { score: data.score, tone: null, scoringVersion: 2 })
           tracker.recordEvent('cached_analyze')
-          broadcast({
+          if (isPublicTitle(sanitized, 'job')) broadcast({
             title: sanitized,
             score: data.score,
             status: data.status,
@@ -318,7 +320,7 @@ export function createAnalyzeRoute(tracker) {
         }
 
         // Broadcast to live feed (public fields only)
-        broadcast({
+        if (isPublicTitle(sanitized, 'job')) broadcast({
           title: sanitized,
           score: data.score,
           status: data.status,

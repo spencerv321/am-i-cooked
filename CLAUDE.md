@@ -56,7 +56,7 @@ This replaced holistic scoring because LLMs were clustering scores — score 67 
 ### Title Response Cache (`server/api.js` → `seo_pages`)
 Shipped 2026-09-12 (Session B). `/api/analyze` first looks up `slugify(title)` in `seo_pages`; on a hit it returns the stored `analysis_json` (with `cached: true` and a fresh percentile) in ~100ms instead of an ~11s Claude call. Rules:
 - **Personalized requests (with `description`) always bypass the cache.**
-- **`CACHE_REGEN_RATE`** (default 0.10) of cached-title requests still go to Claude and **overwrite** the existing `seo_pages` row, so cached pages drift toward the current model/prompt. Regen only ever `UPDATE`s — the analyze route never inserts into `seo_pages`. (`/jobs/:slug` does generate on demand, so the table isn't strictly the seeded set.)
+- **`CACHE_REGEN_RATE`** (default 0.10) of cached-title requests still go to Claude and **overwrite** the existing `seo_pages` row, so cached pages drift toward the current model/prompt. Regen only ever `UPDATE`s — the analyze route never inserts into `seo_pages`. (`/jobs/:slug` generates on demand, but only for titles in `curatedJobs.js`.)
 - Cache hits still write an `analyses` row, broadcast to the live feed, and count toward the per-IP rate limit — but **not** toward the global per-minute/daily caps, which exist to bound Claude spend.
 - Each hit records a `cached_analyze` event; the dashboard's "Response Cache" section shows hit rate. Server logs `[cache] hit slug=…` / `[cache] regen slug=…`.
 - Frontend (`src/lib/api.js`) holds the loading state for ≥1.4s on cached responses so the result doesn't flash in.
@@ -109,6 +109,12 @@ Share URLs:
 Analytics uses a dual-mode system: PostgreSQL when `DATABASE_URL` is set, in-memory fallback when it's not (local dev). All DB writes are fire-and-forget (`.catch()` only) to avoid blocking the request. Active visitors are always tracked in-memory with a 5-minute TTL.
 
 **Page-view definition changed 2026-09-12.** `middleware.js` now skips all `/api/*` paths (previously `/api/count`, `/api/trending`, `/api/leaderboard` XHRs each counted as a page view, ~3× inflation per visit) and stops recording an IP after `PAGE_VIEW_DAILY_CAP` (default 40) views in a day. The cap exists because crawlers with browser-like UAs were producing 500+ views/day from one IP with zero analyses (Sept 2026: 95% of daily views from one Brazilian source; lifetime geo shows BR 44%, which is that bot). Page-view, geo, and referrer numbers before this date are inflated; `api_calls` and events were never affected.
+
+### Visitor address (`server/clientIp.js`)
+Fixed Dec 2026. Railway sends `X-Forwarded-For: <visitor>, <edge>`, so `req.ip` with `trust proxy: 1` is Railway's **edge**. From ~2026-06-08 every visitor collapsed into ~75 shared addresses: strangers shared the 10/min and 50/day limits, and uniques, geo, and (from Sept, via the 40/day cap) page views are wrong for June–Dec 2026. The "Brazil bot" conclusion from Sept 2026 is probably wrong too. Analyses and event counts were never affected. Use `getClientIp(req)`, which reads `X-Real-IP` (Railway overwrites client-sent values). A `[ip]` warning in the logs means Railway changed the headers again.
+
+### Public lists are allowlisted (`server/curatedJobs.js`)
+Job leaderboards, the live feed, Trending, the sitemap and `/jobs/:slug` only show titles in `SEED_JOBS`/`EXTRA_JOBS`; add a title there to make it eligible. Companies can't be allowlisted, so they use a whole-word blocklist. Don't gate on the `seo_pages` table: before Dec 2026 any `/jobs/<anything>` URL made an uncapped Claude call and a permanent row, so it holds junk. Uncurated slugs now redirect people to `/?job=` and 404 for crawlers.
 
 ### Rate Limiting
 Four layers of protection:
@@ -163,6 +169,8 @@ am-i-cooked/
 ├── server/
 │   ├── index.js                 # Express app, route wiring, DB init, SSE endpoint
 │   ├── api.js                   # POST /api/analyze — rate limiting, model fallback, shared model params
+│   ├── clientIp.js              # getClientIp() — the ONLY way to get a visitor's address (not req.ip)
+│   ├── curatedJobs.js           # SEED_JOBS + extras; isPublicTitle() gates every public list
 │   ├── bot-detection.js         # Shared isBot() — used by middleware.js and share.js
 │   ├── prompt.js                # SYSTEM_PROMPT for jobs (shared, side-effect-free)
 │   ├── scoring.js               # Formula J — computes job score from 6 dimension percentages
@@ -196,6 +204,8 @@ am-i-cooked/
 ├── tests/                       # Vitest suites (npm test)
 │   ├── scoring.test.js          # Formula J golden values + validateDimensions
 │   ├── status-alignment.test.js # Cross-module status boundary agreement
+│   ├── client-ip.test.js        # Visitor address resolution behind Railway
+│   ├── curated-jobs.test.js     # Public-list allowlist + company blocklist
 │   └── share-sanitize.test.js   # Share page input sanitization
 │
 ├── src/
@@ -218,7 +228,6 @@ am-i-cooked/
 │   │   ├── TldrSection.jsx      # Summary card
 │   │   ├── ActionButtons.jsx    # Share (clipboard/native), X, LinkedIn, try again, leaderboard link
 │   │   ├── CompanyActionButtons.jsx # Share buttons for company analysis
-│   │   ├── StickyShareCTA.jsx   # Fixed-bottom share bar (slides in after score animation, auto-dismisses 8s)
 │   │   ├── Leaderboard.jsx      # 3-tab leaderboard (Most Cooked, Least Cooked, Most Popular)
 │   │   ├── LiveFeed.jsx         # SSE-powered real-time analysis ticker
 │   │   └── Footer.jsx           # "Powered by Claude · Built by @spencervail"
@@ -399,6 +408,7 @@ The event tracking system only accepts these actions (anything else is silently 
 share_primary, share_twitter, share_linkedin, try_again,
 view_leaderboard, leaderboard_tab, leaderboard_job_click,
 compare_submit, compare_share_primary, compare_share_twitter, compare_share_linkedin,
+sticky_cta_* (retired Dec 2026 — UI removed, 1 click in 1,626 impressions; kept for history):
 sticky_cta_impression, sticky_cta_dismiss, sticky_cta_autodismiss,
 sticky_cta_share, sticky_cta_twitter, sticky_cta_linkedin,
 seo_page_view, seo_page_cta_click, seo_page_related_click,

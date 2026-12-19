@@ -15,6 +15,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { SYSTEM_PROMPT } from './prompt.js'
 import { computeScore, scoreToStatus, scoreToEmoji, validateDimensions } from './scoring.js'
 import { isBot } from './bot-detection.js'
+import { CURATED_SLUGS } from './curatedJobs.js'
 
 const SITE_URL = 'https://amicooked.io'
 
@@ -698,6 +699,14 @@ export function createSeoPageHandler(pool) {
     const title = slugToTitle(slug)
     const ua = req.get('user-agent') || ''
 
+    // Only curated jobs get a page. Anything else used to trigger an uncapped Claude
+    // call and a permanent, indexed page. People go to the app instead, where rate
+    // limits apply; crawlers get a 404 so junk pages drop out of search.
+    if (!CURATED_SLUGS.has(slug)) {
+      if (isBot(ua)) return res.status(404).send('Not found')
+      return res.redirect(302, `/?job=${encodeURIComponent(title)}`)
+    }
+
     try {
       // Check DB for cached page (include category column)
       const result = await pool.query(
@@ -732,19 +741,19 @@ export function createSeoPageHandler(pool) {
         const relatedResult = await pool.query(`
           (
             SELECT slug, title, score, category FROM seo_pages
-            WHERE slug != $1 AND category = $2 AND category IS NOT NULL
+            WHERE slug != $1 AND category = $2 AND category IS NOT NULL AND slug = ANY($4)
             ORDER BY ABS(score - $3)
             LIMIT 4
           )
           UNION ALL
           (
             SELECT slug, title, score, category FROM seo_pages
-            WHERE slug != $1 AND (category != $2 OR category IS NULL)
+            WHERE slug != $1 AND (category != $2 OR category IS NULL) AND slug = ANY($4)
             ORDER BY ABS(score - $3)
             LIMIT 3
           )
           LIMIT 6
-        `, [slug, category, analysis.score])
+        `, [slug, category, analysis.score, [...CURATED_SLUGS]])
 
         const html = renderSeoHtml(slug, title, analysis, relatedResult.rows, category)
         res.set('Cache-Control', 'public, max-age=86400') // 1 day
@@ -812,7 +821,7 @@ export function createSitemapHandler(pool) {
         'SELECT slug, generated_at FROM seo_pages ORDER BY generated_at DESC'
       )
 
-      const jobUrls = result.rows.map(row => {
+      const jobUrls = result.rows.filter(row => CURATED_SLUGS.has(row.slug)).map(row => {
         const lastmod = row.generated_at instanceof Date
           ? row.generated_at.toISOString().slice(0, 10)
           : new Date(row.generated_at).toISOString().slice(0, 10)

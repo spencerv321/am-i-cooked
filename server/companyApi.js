@@ -1,4 +1,6 @@
 import { broadcast } from './analytics/livefeed.js'
+import { getClientIp } from './clientIp.js'
+import { isPublicTitle } from './curatedJobs.js'
 import { COMPANY_SYSTEM_PROMPT } from './companyPrompt.js'
 import { getClient, callWithFallback, checkRateLimit, checkGlobalCap, getExcludedIPs, buildModelParams, cachedSystem, logUsage, RATE_LIMIT_MESSAGES } from './api.js'
 
@@ -21,7 +23,7 @@ export function createCompanyAnalyzeRoute(tracker) {
       }
 
       // Per-IP rate limit (per-minute + daily, shared counters with /api/analyze)
-      const ip = req.ip || req.socket?.remoteAddress || 'unknown'
+      const ip = getClientIp(req)
       const limitHit = checkRateLimit(ip)
       if (limitHit) {
         return res.status(429).json({ error: RATE_LIMIT_MESSAGES[limitHit] })
@@ -67,7 +69,7 @@ export function createCompanyAnalyzeRoute(tracker) {
         })
 
         // Broadcast to live feed (public fields only)
-        broadcast({
+        if (isPublicTitle(sanitized, 'company')) broadcast({
           title: sanitized,
           score: data.overall_score,
           status: data.overall_status,

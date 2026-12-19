@@ -16,11 +16,11 @@ function AnimateIn({ delay = 0, children }) {
   )
 }
 
-export default function ResultCard({ data, jobTitle, onReset, onShowLeaderboard, onAnimationDone, onSwitchToCompany }) {
+export default function ResultCard({ data, jobTitle, onReset, onShowLeaderboard, onSwitchToCompany }) {
   return (
     <div className="max-w-lg w-full flex flex-col items-center gap-4 sm:gap-6 pb-24">
       <AnimateIn delay={0}>
-        <ScoreDisplay score={data.score} onAnimationDone={onAnimationDone} />
+        <ScoreDisplay score={data.score} />
       </AnimateIn>
 
       <AnimateIn delay={200}>

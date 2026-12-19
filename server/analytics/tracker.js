@@ -1,16 +1,8 @@
 import { createHash } from 'crypto'
+import { CURATED_TITLES, BLOCKED_SQL_PATTERN } from '../curatedJobs.js'
 
 const ACTIVE_VISITOR_TTL = 5 * 60 * 1000 // 5 minutes
 const PRUNE_INTERVAL = 60 * 1000 // 1 minute
-
-// Titles excluded from leaderboards (still analyzed, just not shown)
-// NSFW, illegal, slurs, and internet insult terms — harmless joke entries are kept
-const LEADERBOARD_BLOCKLIST = [
-  'pdq', 'chud', 'pornstar', 'prostitute', 'drug dealer',
-  'drunk driver', 'gooner', 'hooker', 'stripper', 'porn star',
-  'sex worker', 'escort', 'slut', 'whore',
-  'university of florida money launderer',
-]
 
 export class Analytics {
   constructor(pool) {
@@ -693,27 +685,19 @@ export class Analytics {
     return '💀'
   }
 
-  async getRecentAnalyses(limit = 10, type = null) {
+  // Seeds the public live feed, so only titles fit for public display
+  async getRecentAnalyses(limit, type) {
     if (!this.pool) return []
 
     try {
-      let query, params
-      if (type === 'company') {
-        query = `SELECT title, score, type FROM analyses
-          WHERE score IS NOT NULL AND type = 'company'
-          ORDER BY created_at DESC LIMIT $1`
-        params = [limit]
-      } else if (type === 'job') {
-        query = `SELECT title, score, type FROM analyses
-          WHERE score IS NOT NULL AND (type IS NULL OR type = 'job')
-          ORDER BY created_at DESC LIMIT $1`
-        params = [limit]
-      } else {
-        query = `SELECT title, score, type FROM analyses
-          WHERE score IS NOT NULL
-          ORDER BY created_at DESC LIMIT $1`
-        params = [limit]
-      }
+      const query = type === 'company'
+        ? `SELECT title, score, type FROM analyses
+            WHERE score IS NOT NULL AND type = 'company' AND title !~* $2
+            ORDER BY created_at DESC LIMIT $1`
+        : `SELECT title, score, type FROM analyses
+            WHERE score IS NOT NULL AND (type IS NULL OR type = 'job') AND LOWER(title) = ANY($2)
+            ORDER BY created_at DESC LIMIT $1`
+      const params = [limit, type === 'company' ? BLOCKED_SQL_PATTERN : CURATED_TITLES]
 
       const result = await this.pool.query(query, params)
 
@@ -810,7 +794,7 @@ export class Analytics {
   // blended avg score. Was today-only with a ≥2-searches floor until Sept 2026, but
   // at ~10 analyses/day that was almost never met and the strip rendered on ~85
   // loads in 3 months. Now: any curated title analyzed this week, busiest first.
-  // Same case-insensitive grouping + blocklist as the leaderboard; the score
+  // Same case-insensitive grouping + curated list as the leaderboard; the score
   // subquery is pre-aggregated by LOWER(title) so the join can't cross-product
   // (same class of bug fixed in the Most Popular leaderboard, 40877f3).
   async getTrending(limit = 12) {
@@ -833,15 +817,11 @@ export class Analytics {
           GROUP BY LOWER(title)
         ) a ON a.title_lower = LOWER(j.title)
         WHERE j.date >= CURRENT_DATE - INTERVAL '6 days'
-          AND LOWER(j.title) != ALL($2)
-          -- Only real, curated titles on the homepage: a 7-day window surfaces
-          -- whatever people typed, and the word blocklist can't keep up. Bonus:
-          -- every chip is a response-cache hit, so tapping one is instant.
-          AND EXISTS (SELECT 1 FROM seo_pages s WHERE LOWER(s.title) = LOWER(j.title))
+          AND LOWER(j.title) = ANY($2)
         GROUP BY LOWER(j.title)
         ORDER BY searches DESC, MAX(j.date) DESC
         LIMIT $1
-      `, [limit, LEADERBOARD_BLOCKLIST])
+      `, [limit, CURATED_TITLES])
 
       return {
         trending: result.rows.map(r => ({
@@ -876,12 +856,12 @@ export class Analytics {
                  COUNT(*)::INTEGER AS analyses
           FROM analyses
           WHERE score IS NOT NULL AND (type IS NULL OR type = 'job')
-            AND LOWER(title) != ALL($2)
+            AND LOWER(title) = ANY($2)
           GROUP BY LOWER(title)
           HAVING COUNT(*) >= 3
           ORDER BY avg_score DESC
           LIMIT $1
-        `, [limit, LEADERBOARD_BLOCKLIST]),
+        `, [limit, CURATED_TITLES]),
 
         // Least cooked — prefer v2 score, fallback to v1, all-time counts, min 3 analyses
         this.pool.query(`
@@ -895,12 +875,12 @@ export class Analytics {
                  COUNT(*)::INTEGER AS analyses
           FROM analyses
           WHERE score IS NOT NULL AND (type IS NULL OR type = 'job')
-            AND LOWER(title) != ALL($2)
+            AND LOWER(title) = ANY($2)
           GROUP BY LOWER(title)
           HAVING COUNT(*) >= 3
           ORDER BY avg_score ASC
           LIMIT $1
-        `, [limit, LEADERBOARD_BLOCKLIST]),
+        `, [limit, CURATED_TITLES]),
 
         // Most popular — most searched job titles, prefer v2 score fallback to v1
         this.pool.query(`
@@ -918,11 +898,11 @@ export class Analytics {
             WHERE score IS NOT NULL AND (type IS NULL OR type = 'job')
             GROUP BY title
           ) a ON a.title = j.title
-          WHERE LOWER(j.title) != ALL($2)
+          WHERE LOWER(j.title) = ANY($2)
           GROUP BY j.title, a.avg_score
           ORDER BY searches DESC
           LIMIT $1
-        `, [limit, LEADERBOARD_BLOCKLIST]),
+        `, [limit, CURATED_TITLES]),
       ])
 
       return {
@@ -965,12 +945,12 @@ export class Analytics {
                  COUNT(*)::INTEGER AS analyses
           FROM analyses
           WHERE score IS NOT NULL AND type = 'company'
-            AND LOWER(title) != ALL($2)
+            AND title !~* $2
           GROUP BY title
           HAVING COUNT(*) >= 2
           ORDER BY avg_score DESC
           LIMIT $1
-        `, [limit, LEADERBOARD_BLOCKLIST]),
+        `, [limit, BLOCKED_SQL_PATTERN]),
 
         // Most resilient — blended score (70% avg + 30% min), min 2 analyses
         this.pool.query(`
@@ -979,12 +959,12 @@ export class Analytics {
                  COUNT(*)::INTEGER AS analyses
           FROM analyses
           WHERE score IS NOT NULL AND type = 'company'
-            AND LOWER(title) != ALL($2)
+            AND title !~* $2
           GROUP BY title
           HAVING COUNT(*) >= 2
           ORDER BY avg_score ASC
           LIMIT $1
-        `, [limit, LEADERBOARD_BLOCKLIST]),
+        `, [limit, BLOCKED_SQL_PATTERN]),
 
         // Most analyzed — most searched companies
         this.pool.query(`
@@ -993,11 +973,11 @@ export class Analytics {
                  ROUND(AVG(score))::INTEGER AS avg_score
           FROM analyses
           WHERE score IS NOT NULL AND type = 'company'
-            AND LOWER(title) != ALL($2)
+            AND title !~* $2
           GROUP BY title
           ORDER BY searches DESC
           LIMIT $1
-        `, [limit, LEADERBOARD_BLOCKLIST]),
+        `, [limit, BLOCKED_SQL_PATTERN]),
       ])
 
       return {
