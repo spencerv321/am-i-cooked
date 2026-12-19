@@ -522,6 +522,7 @@ export class Analytics {
       'personalized_analyze',
       'arewecooked_banner_click', 'arewecooked_footer_click',
       'cached_analyze',
+      'watch_start', 'watch_complete', 'watch_vote_cooked', 'watch_vote_not_close', 'watch_share',
     ]
     const cleaned = action.toLowerCase().trim()
     if (!validActions.includes(cleaned)) return
@@ -1027,7 +1028,9 @@ export class Analytics {
       ])
 
       if (total.rows[0].c === 0) return null
-      return Math.round((below.rows[0].c / total.rows[0].c) * 100)
+      // Clamp so cards never claim "more cooked than 100% of jobs" (or "safer than 100%")
+      const percentile = Math.round((below.rows[0].c / total.rows[0].c) * 100)
+      return Math.min(99, Math.max(1, percentile))
     } catch (err) {
       console.error('[analytics] getPercentile query failed:', err.message)
       return null

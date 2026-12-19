@@ -32,6 +32,7 @@ if (process.env.USE_PUBLIC_DB === '1' && !process.env.DATABASE_URL && process.en
 const { default: express } = await import('express')
 const { createAnalyzeRoute } = await import('./api.js')
 const { createCompanyAnalyzeRoute } = await import('./companyApi.js')
+const { listWatchJobs, runWatchJob, reactToWatchJob } = await import('./watch.js')
 const { Analytics } = await import('./analytics/tracker.js')
 const { createPool, initDb, startReconnectLoop } = await import('./analytics/db.js')
 const { analyticsMiddleware } = await import('./analytics/middleware.js')
@@ -116,6 +117,11 @@ app.get('/api/stats/subscribers', stats.auth, stats.subscribers)
 
 app.post('/api/analyze', createAnalyzeRoute(tracker))
 app.post('/api/analyze-company', createCompanyAnalyzeRoute(tracker))
+
+// "Watch AI do your job" prototype (page at /watch, served by the SPA catch-all)
+app.get('/api/watch', listWatchJobs)
+app.post('/api/watch/:id/run', runWatchJob)
+app.post('/api/watch/:id/react', reactToWatchJob)
 
 // Dashboard — standalone HTML, read once at startup
 const dashPath = resolve(__dirname, 'dashboard.html')
