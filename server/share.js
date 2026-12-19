@@ -6,6 +6,7 @@ import { Resvg } from '@resvg/resvg-js'
 import { isBot } from './bot-detection.js'
 import { getWatchJob } from './watchJobs.js'
 import { watchHeadline } from './watchPage.js'
+import { ticketMarkup } from './ticketImage.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SITE_URL = 'https://amicooked.io'
@@ -16,6 +17,7 @@ const SITE_URL = 'https://amicooked.io'
 // Load fonts once at startup
 const interBold = readFileSync(resolve(__dirname, 'fonts', 'Inter-Bold.ttf'))
 const interBlack = readFileSync(resolve(__dirname, 'fonts', 'Inter-Black.ttf'))
+const geistMonoBold = readFileSync(resolve(__dirname, 'fonts', 'GeistMono-Bold.ttf'))
 
 // Inter has no emoji, so satori drew an empty box for each one. Every emoji used in
 // the image markup below (including scoreEmoji()) needs an entry here.
@@ -83,197 +85,20 @@ function displayStatus(status) {
     .replace(/\b\w/g, c => c.toUpperCase())
 }
 
-// Generate the OG image as PNG (single job)
-async function generateOgImage(title, score, status, percentile = null) {
-  const cacheKey = `${title}|${score}|${status}|${percentile}`
+// Generate the OG image as PNG (single job) — the kitchen ticket in ticketImage.js.
+// The status printed on it comes from the score, not from the URL. Exported for tests.
+export async function generateOgImage(title, score, percentile = null) {
+  const cacheKey = `${title}|${score}|${percentile}`
   if (imageCache.has(cacheKey)) return imageCache.get(cacheKey)
 
-  const color = scoreColor(score)
-  const emoji = scoreEmoji(score)
-  const displayTitle = title.replace(/\b\w/g, c => c.toUpperCase())
-  const displayStat = displayStatus(status)
-
-  // Satori JSX-like markup (uses React-like object format)
-  const markup = {
-    type: 'div',
-    props: {
-      style: {
-        width: '100%',
-        height: '100%',
-        boxSizing: 'border-box', // satori ≥0.34 adds padding outside the box without this
-        background: '#0a0a0a',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: 'Inter',
-        padding: '40px 60px',
-      },
-      children: [
-        // Top branding
-        {
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              marginBottom: '8px',
-            },
-            children: [
-              {
-                type: 'span',
-                props: {
-                  style: { fontSize: '28px' },
-                  children: '🍳',
-                },
-              },
-              {
-                type: 'span',
-                props: {
-                  style: {
-                    fontSize: '24px',
-                    fontWeight: 900,
-                    color: '#ffffff',
-                    letterSpacing: '3px',
-                    textTransform: 'uppercase',
-                  },
-                  children: 'AM I COOKED?',
-                },
-              },
-            ],
-          },
-        },
-        // Job title
-        {
-          type: 'div',
-          props: {
-            style: {
-              fontSize: displayTitle.length > 25 ? '32px' : '40px',
-              fontWeight: 700,
-              color: '#a3a3a3',
-              marginTop: '16px',
-              textAlign: 'center',
-              maxWidth: '900px',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            },
-            children: displayTitle,
-          },
-        },
-        // Big score
-        {
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: '8px',
-              marginTop: '20px',
-            },
-            children: [
-              {
-                type: 'span',
-                props: {
-                  style: {
-                    fontSize: '140px',
-                    fontWeight: 900,
-                    color: color,
-                    lineHeight: '1',
-                  },
-                  children: String(score),
-                },
-              },
-              {
-                type: 'span',
-                props: {
-                  style: {
-                    fontSize: '40px',
-                    fontWeight: 700,
-                    color: '#555555',
-                  },
-                  children: '/100',
-                },
-              },
-            ],
-          },
-        },
-        // Status pill
-        {
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              marginTop: '16px',
-              padding: '10px 28px',
-              border: `2px solid ${color}`,
-              borderRadius: '999px',
-              background: '#141414',
-            },
-            children: [
-              {
-                type: 'span',
-                props: {
-                  style: { fontSize: '24px' },
-                  children: emoji,
-                },
-              },
-              {
-                type: 'span',
-                props: {
-                  style: {
-                    fontSize: '22px',
-                    fontWeight: 700,
-                    color: color,
-                    textTransform: 'uppercase',
-                    letterSpacing: '2px',
-                  },
-                  children: displayStat,
-                },
-              },
-            ],
-          },
-        },
-        // Percentile line (only if available)
-        ...(percentile != null ? [{
-          type: 'div',
-          props: {
-            style: {
-              fontSize: '16px',
-              color: '#777777',
-              marginTop: '12px',
-            },
-            children: score >= 50
-              ? `More cooked than ${percentile}% of jobs`
-              : `Safer than ${100 - percentile}% of jobs`,
-          },
-        }] : []),
-        // CTA
-        {
-          type: 'div',
-          props: {
-            style: {
-              fontSize: '18px',
-              color: '#555555',
-              marginTop: percentile != null ? '16px' : '28px',
-            },
-            children: 'Check your job at amicooked.io',
-          },
-        },
-      ],
-    },
-  }
-
-  const svg = await satori(markup, {
+  const svg = await satori(ticketMarkup(title, score, percentile), {
     width: 1200,
     height: 630,
     graphemeImages,
     fonts: [
       { name: 'Inter', data: interBold, weight: 700, style: 'normal' },
       { name: 'Inter', data: interBlack, weight: 900, style: 'normal' },
+      { name: 'Geist Mono', data: geistMonoBold, weight: 700, style: 'normal' },
     ],
   })
 
@@ -584,7 +409,7 @@ export function sharePageHandler(req, res) {
   const displayTitle = title.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
   const escapedTitle = escHtml(displayTitle)
   const displayStat = escHtml(displayStatus(status))
-  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(title)}&score=${score}&status=${encodeURIComponent(status)}&v=2`
+  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(title)}&score=${score}&status=${encodeURIComponent(status)}&v=3`
   const emoji = scoreEmoji(score)
 
   const html = `<!DOCTYPE html>
@@ -672,7 +497,7 @@ export function comparePageHandler(req, res) {
 // GET /api/og — generate OG image (single job)
 export async function ogImageHandler(req, res) {
   try {
-    const { title, score, status } = sanitize(
+    const { title, score } = sanitize(
       req.query.title,
       req.query.score,
       req.query.status,
@@ -683,7 +508,7 @@ export async function ogImageHandler(req, res) {
     }
 
     const percentile = req.percentile ?? null
-    const png = await generateOgImage(title, score, status, percentile)
+    const png = await generateOgImage(title, score, percentile)
 
     res.set('Content-Type', 'image/png')
     res.set('Cache-Control', 'public, max-age=604800') // 7 days

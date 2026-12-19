@@ -108,6 +108,8 @@ Share URLs:
 - Companies: `/company/:name/:score/:status` — bots get OG HTML, humans get 302 to `/?company=name`
 - Compare: `/c/:t1/:s1/:st1/vs/:t2/:s2/:st2` — same bot/human split
 
+**Job share image = kitchen ticket** (`server/ticketImage.js`): the result printed as an order slip with a stamped status, one fixed joke per status (`TICKET_COPY`), and burn marks for Fully Cooked. The status comes from the score, not the URL. The compare, company and watch images still use the older dark design. The design is deliberately tongue in cheek; keep it that way. Bump `&v=N` in `share.js` and `seo.js` when it changes.
+
 ### Analytics Architecture
 Analytics uses a dual-mode system: PostgreSQL when `DATABASE_URL` is set, in-memory fallback when it's not (local dev). All DB writes are fire-and-forget (`.catch()` only) to avoid blocking the request. Active visitors are always tracked in-memory with a 5-minute TTL.
 
@@ -180,12 +182,14 @@ am-i-cooked/
 │   ├── companyApi.js            # POST /api/analyze-company — company analysis endpoint
 │   ├── companyPrompt.js         # COMPANY_SYSTEM_PROMPT — 5-dimensional company scoring
 │   ├── share.js                 # OG image generation (satori+resvg), share page handler, bot detection
+│   ├── ticketImage.js           # Kitchen-ticket markup for the job share image (rendered by share.js)
 │   ├── seo.js                   # SEO job pages — server-rendered /jobs/:slug, sitemap, loading page
 │   ├── dashboard.html           # Self-contained analytics dashboard (standalone HTML with login)
 │   ├── emoji/                   # Twemoji SVGs for OG images; a new emoji in share.js needs a file + EMOJI_FILES entry
 │   ├── fonts/
 │   │   ├── Inter-Bold.ttf       # For OG image rendering
-│   │   └── Inter-Black.ttf      # For OG image rendering
+│   │   ├── Inter-Black.ttf      # For OG image rendering
+│   │   └── GeistMono-Bold.ttf   # Ticket text (OFL, license alongside)
 │   └── analytics/
 │       ├── db.js                # createPool, initDb (schema creation + migrations)
 │       ├── tracker.js           # Analytics class — recording + querying (all analytics logic)
@@ -210,6 +214,7 @@ am-i-cooked/
 │   ├── status-alignment.test.js # Cross-module status boundary agreement
 │   ├── client-ip.test.js        # Visitor address resolution behind Railway
 │   ├── curated-jobs.test.js     # Public-list allowlist + company blocklist
+│   ├── ticket-image.test.js     # Ticket share image renders for every status and odd titles
 │   └── share-sanitize.test.js   # Share page input sanitization
 │
 ├── src/

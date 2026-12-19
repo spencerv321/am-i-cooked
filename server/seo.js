@@ -249,7 +249,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
   const escapedTitle = escHtml(title)
   const escapedTldr = escHtml(analysis.tldr || '')
   const metaDescription = escHtml(buildMetaDescription(title, score))
-  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(title)}&score=${score}&status=${encodeURIComponent(status)}&v=2`
+  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(title)}&score=${score}&status=${encodeURIComponent(status)}&v=3`
   const canonicalUrl = `${SITE_URL}/jobs/${slug}`
 
   // Build vulnerable tasks HTML
