@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { scoreToStatus, scoreToEmoji } from '../server/scoring.js'
 import { Analytics } from '../server/analytics/tracker.js'
-import { scoreEmoji, scoreColor } from '../server/share.js'
+import { scoreEmoji, scoreColor, EMOJI_FILES } from '../server/share.js'
 
 // The score→status boundaries are duplicated across multiple modules and must
 // stay aligned (CLAUDE.md "What NOT to Do" #3). This suite turns that doc
@@ -48,4 +48,8 @@ describe('cross-module alignment at every boundary', () => {
     expect(scoreColor(0)).toBe(scoreColor(20))
     expect(scoreColor(81)).toBe(scoreColor(100))
   })
+})
+
+it('every status emoji has artwork for the share images', () => {
+  for (const score of PROBE_SCORES) expect(EMOJI_FILES).toHaveProperty([scoreEmoji(score)])
 })

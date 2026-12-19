@@ -8,9 +8,22 @@ import { isBot } from './bot-detection.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SITE_URL = 'https://amicooked.io'
 
+// og:image URLs end in &v=N (here and in seo.js). Bump N when the card design changes:
+// the images are cached for 7 days and social platforms key on the URL.
+
 // Load fonts once at startup
 const interBold = readFileSync(resolve(__dirname, 'fonts', 'Inter-Bold.ttf'))
 const interBlack = readFileSync(resolve(__dirname, 'fonts', 'Inter-Black.ttf'))
+
+// Inter has no emoji, so satori drew an empty box for each one. Every emoji used in
+// the image markup below (including scoreEmoji()) needs an entry here.
+export const EMOJI_FILES = {
+  '🍳': '1f373', '🧊': '1f9ca', '🥩': '1f969', '🔥': '1f525', '💀': '1f480', '⚔️': '2694', '🏢': '1f3e2',
+}
+const graphemeImages = Object.fromEntries(Object.entries(EMOJI_FILES).map(([emoji, file]) => [
+  emoji,
+  `data:image/svg+xml;base64,${readFileSync(resolve(__dirname, 'emoji', `${file}.svg`)).toString('base64')}`,
+]))
 
 // Simple LRU cache for generated PNGs
 const imageCache = new Map()
@@ -255,6 +268,7 @@ async function generateOgImage(title, score, status, percentile = null) {
   const svg = await satori(markup, {
     width: 1200,
     height: 630,
+    graphemeImages,
     fonts: [
       { name: 'Inter', data: interBold, weight: 700, style: 'normal' },
       { name: 'Inter', data: interBlack, weight: 900, style: 'normal' },
@@ -528,6 +542,7 @@ async function generateCompareOgImage(title1, score1, status1, title2, score2, s
   const svg = await satori(markup, {
     width: 1200,
     height: 630,
+    graphemeImages,
     fonts: [
       { name: 'Inter', data: interBold, weight: 700, style: 'normal' },
       { name: 'Inter', data: interBlack, weight: 900, style: 'normal' },
@@ -567,7 +582,7 @@ export function sharePageHandler(req, res) {
   const displayTitle = title.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
   const escapedTitle = escHtml(displayTitle)
   const displayStat = escHtml(displayStatus(status))
-  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(title)}&score=${score}&status=${encodeURIComponent(status)}`
+  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(title)}&score=${score}&status=${encodeURIComponent(status)}&v=2`
   const emoji = scoreEmoji(score)
 
   const html = `<!DOCTYPE html>
@@ -618,7 +633,7 @@ export function comparePageHandler(req, res) {
   // Bot/crawler → serve HTML with dynamic OG tags
   const t1 = escHtml(j1.title)
   const t2 = escHtml(j2.title)
-  const ogImageUrl = `${SITE_URL}/api/og/compare?title1=${encodeURIComponent(j1.title)}&score1=${j1.score}&status1=${encodeURIComponent(j1.status)}&title2=${encodeURIComponent(j2.title)}&score2=${j2.score}&status2=${encodeURIComponent(j2.status)}`
+  const ogImageUrl = `${SITE_URL}/api/og/compare?title1=${encodeURIComponent(j1.title)}&score1=${j1.score}&status1=${encodeURIComponent(j1.status)}&title2=${encodeURIComponent(j2.title)}&score2=${j2.score}&status2=${encodeURIComponent(j2.status)}&v=2`
   const moreCooked = j1.score >= j2.score ? t1 : t2
 
   const html = `<!DOCTYPE html>
@@ -901,6 +916,7 @@ async function generateCompanyOgImage(name, score, status, percentile = null) {
   const svg = await satori(markup, {
     width: 1200,
     height: 630,
+    graphemeImages,
     fonts: [
       { name: 'Inter', data: interBold, weight: 700, style: 'normal' },
       { name: 'Inter', data: interBlack, weight: 900, style: 'normal' },
@@ -936,7 +952,7 @@ export function companySharePageHandler(req, res) {
   // Bot/crawler → serve HTML with dynamic OG tags
   const escapedName = escHtml(name)
   const displayStat = escHtml(displayStatus(status))
-  const ogImageUrl = `${SITE_URL}/api/og/company?name=${encodeURIComponent(name)}&score=${score}&status=${encodeURIComponent(status)}`
+  const ogImageUrl = `${SITE_URL}/api/og/company?name=${encodeURIComponent(name)}&score=${score}&status=${encodeURIComponent(status)}&v=2`
   const emoji = scoreEmoji(score)
 
   const html = `<!DOCTYPE html>

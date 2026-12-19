@@ -179,6 +179,7 @@ am-i-cooked/
 │   ├── share.js                 # OG image generation (satori+resvg), share page handler, bot detection
 │   ├── seo.js                   # SEO job pages — server-rendered /jobs/:slug, sitemap, loading page
 │   ├── dashboard.html           # Self-contained analytics dashboard (standalone HTML with login)
+│   ├── emoji/                   # Twemoji SVGs for OG images; a new emoji in share.js needs a file + EMOJI_FILES entry
 │   ├── fonts/
 │   │   ├── Inter-Bold.ttf       # For OG image rendering
 │   │   └── Inter-Black.ttf      # For OG image rendering
