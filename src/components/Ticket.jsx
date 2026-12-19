@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useScoreAnimation } from '../hooks/useScoreAnimation'
+import { useShareTicket } from '../hooks/useShareTicket'
 import { fireCookedConfetti } from '../lib/confetti'
 import { TICKET_COPY, percentileLine } from '../../shared/ticketCopy.js'
 
@@ -25,6 +26,7 @@ export default function Ticket({ data, jobTitle }) {
   const shownScore = useScoreAnimation(score, countMs)
   const [stamped, setStamped] = useState(false)
   const [orderNumber, setOrderNumber] = useState(null)
+  const [shared, share] = useShareTicket('share_ticket_top', { jobTitle, score, status, percentile: data.percentile })
 
   const { ink, extra } = TICKET_COPY[status] ?? TICKET_COPY['Medium']
   const standing = percentileLine(score, data.percentile)
@@ -97,6 +99,13 @@ export default function Ticket({ data, jobTitle }) {
             <Row><span>Ready in</span><span className="text-right">{data.timeline}</span></Row>
             {standing && <p>{standing}</p>}
           </div>
+          <button
+            type="button"
+            onClick={share}
+            className="mt-4 w-full rounded-md bg-[#1c1a17] hover:bg-[#3a362f] text-[#f6f1e3] font-bold py-3 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c1a17]"
+          >
+            <span aria-live="polite">{shared ? '✓ Copied to clipboard!' : 'Share My Ticket'}</span>
+          </button>
           <Divider />
 
           <h2 className="uppercase font-bold">Chef&rsquo;s note</h2>

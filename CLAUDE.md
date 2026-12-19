@@ -242,6 +242,7 @@ am-i-cooked/
 │   │   ├── LiveFeed.jsx         # SSE-powered real-time analysis ticker
 │   │   └── Footer.jsx           # "Powered by Claude · Built by @spencervail"
 │   ├── hooks/
+│   │   ├── useShareTicket.js    # Share/copy a job result; used by both share buttons
 │   │   └── useScoreAnimation.js # requestAnimationFrame counter with cubic-out easing (2s)
 │   ├── lib/
 │   │   ├── api.js               # trackEvent, fetchLeaderboard, fetchTrending, analyzeJob, analyzeCompany
@@ -416,7 +417,7 @@ The `analyses.tone` column and `/api/stats/tones` endpoint remain — historical
 
 The event tracking system only accepts these actions (anything else is silently dropped):
 ```
-share_primary, share_twitter, share_linkedin, try_again,
+share_primary (button below the ticket), share_ticket_top (button by the stamp), share_twitter, share_linkedin, try_again,
 view_leaderboard, leaderboard_tab, leaderboard_job_click,
 compare_submit, compare_share_primary, compare_share_twitter, compare_share_linkedin,
 sticky_cta_* (retired Dec 2026 — UI removed, 1 click in 1,626 impressions; kept for history):

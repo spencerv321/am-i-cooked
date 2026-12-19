@@ -1,34 +1,9 @@
-import { useState } from 'react'
-import { getShareUrl, getLinkedInShareUrl, getCopyText, canNativeShare, nativeShare } from '../lib/shareText'
+import { useShareTicket } from '../hooks/useShareTicket'
+import { getShareUrl, getLinkedInShareUrl } from '../lib/shareText'
 import { trackEvent } from '../lib/api'
 
 export default function ActionButtons({ jobTitle, score, status, percentile, onReset, onShowLeaderboard }) {
-  const [shared, setShared] = useState(false)
-
-  const handlePrimaryShare = async () => {
-    trackEvent('share_primary')
-    // On mobile with native share, use it. Otherwise copy to clipboard.
-    if (canNativeShare()) {
-      const didShare = await nativeShare(jobTitle, score, status, percentile)
-      if (didShare) {
-        setShared(true)
-        setTimeout(() => setShared(false), 2500)
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(getCopyText(jobTitle, score, status, percentile))
-      } catch {
-        const textarea = document.createElement('textarea')
-        textarea.value = getCopyText(jobTitle, score, status, percentile)
-        document.body.appendChild(textarea)
-        textarea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textarea)
-      }
-      setShared(true)
-      setTimeout(() => setShared(false), 2500)
-    }
-  }
+  const [shared, handlePrimaryShare] = useShareTicket('share_primary', { jobTitle, score, status, percentile })
 
   const handleTwitter = () => {
     trackEvent('share_twitter')

@@ -507,7 +507,7 @@ export class Analytics {
     if (!action || typeof action !== 'string') return
 
     const validActions = [
-      'share_primary', 'share_twitter', 'share_linkedin', 'try_again',
+      'share_primary', 'share_ticket_top', 'share_twitter', 'share_linkedin', 'try_again',
       'view_leaderboard', 'leaderboard_tab', 'leaderboard_job_click',
       'compare_submit', 'compare_share_primary', 'compare_share_twitter', 'compare_share_linkedin',
       'sticky_cta_impression', 'sticky_cta_dismiss', 'sticky_cta_autodismiss',
