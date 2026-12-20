@@ -524,6 +524,7 @@ export class Analytics {
       'cached_analyze',
       'watch_start', 'watch_complete', 'watch_vote_cooked', 'watch_vote_not_close', 'watch_share', 'watch_home_click',
       'friend_landing_view', 'friend_landing_submit', 'friend_landing_see_job',
+      'jobs_index_view', 'jobs_index_job_click', 'jobs_index_submit',
     ]
     const cleaned = action.toLowerCase().trim()
     if (!validActions.includes(cleaned)) return

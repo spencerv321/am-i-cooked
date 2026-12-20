@@ -183,6 +183,7 @@ am-i-cooked/
 │   ├── companyPrompt.js         # COMPANY_SYSTEM_PROMPT — 5-dimensional company scoring
 │   ├── share.js                 # OG image generation (satori+resvg), share page handler, bot detection
 │   ├── ticketImage.js           # Kitchen-ticket markup for the job share image (rendered by share.js)
+│   ├── jobsIndex.js             # /jobs "The Menu" — every published job page, grouped by status; scores recomputed from dimensions
 │   ├── seo.js                   # SEO job pages — server-rendered /jobs/:slug, sitemap, loading page
 │   ├── dashboard.html           # Self-contained analytics dashboard (standalone HTML with login)
 │   ├── emoji/                   # Twemoji SVGs for OG images; a new emoji in share.js needs a file + EMOJI_FILES entry
@@ -210,6 +211,7 @@ am-i-cooked/
 │   └── research/                # Historical Formula J R&D scripts (old model IDs, don't expect current output)
 │
 ├── tests/                       # Vitest suites (npm test)
+│   ├── jobs-index.test.js       # /jobs menu: curated only, ordering, capitals, DB failure
 │   ├── scoring.test.js          # Formula J golden values + validateDimensions
 │   ├── status-alignment.test.js # Cross-module status boundary agreement
 │   ├── client-ip.test.js        # Visitor address resolution behind Railway
@@ -281,6 +283,7 @@ am-i-cooked/
 | GET | `/api/og?title=&score=&status=` | Dynamic OG image PNG for jobs (7-day cache). |
 | GET | `/api/og/compare?title1=&score1=&...` | Compare OG image PNG (7-day cache). |
 | GET | `/api/og/company?name=&score=&status=` | Company OG image PNG (7-day cache). |
+| GET | `/jobs` | "The Menu": links every curated job page, grouped by status, with a filter box that also submits to `/?job=` (1-hour server cache). |
 | GET | `/jobs/:slug` | SEO job page — full server-rendered HTML with analysis (cached). Loading page if not yet generated. |
 | GET | `/api/seo-status/:slug` | Polling endpoint for SEO loading page. Returns `{ ready: true/false }`. |
 | GET | `/sitemap.xml` | Dynamic sitemap with all SEO job pages (1-hour cache). Overrides static file. |
@@ -434,7 +437,8 @@ personalized_analyze,
 arewecooked_banner_click, arewecooked_footer_click,
 cached_analyze,
 watch_start, watch_complete, watch_vote_cooked, watch_vote_not_close, watch_share, watch_home_click,
-friend_landing_view, friend_landing_submit, friend_landing_see_job
+friend_landing_view, friend_landing_submit, friend_landing_see_job,
+jobs_index_view, jobs_index_job_click, jobs_index_submit
 ```
 
 ## New Feature Analytics Checklist

@@ -135,6 +135,8 @@ export const isCuratedJob = title => curatedTitles.has(String(title).toLowerCase
 
 const toSlug = t => t.replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 80)
 export const CURATED_SLUGS = new Set(CURATED_TITLES.map(toSlug))
+// slug -> title as written above, so acronyms keep their capitals (HVAC, NBA, QA)
+export const CURATED_TITLE_BY_SLUG = new Map([...SEED_JOBS, ...EXTRA_JOBS].map(t => [toSlug(t.toLowerCase()), t]))
 
 // Company names can't be allowlisted, so they get a whole-word blocklist.
 // Plain alternatives only: the same string is used as a JS and a Postgres regex.

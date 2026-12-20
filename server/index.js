@@ -40,6 +40,7 @@ const { analyticsMiddleware } = await import('./analytics/middleware.js')
 const { createStatsRoutes } = await import('./analytics/routes.js')
 const { addClient, sendSeed } = await import('./analytics/livefeed.js')
 const { sharePageHandler, ogImageHandler, comparePageHandler, compareOgImageHandler, companySharePageHandler, companyOgImageHandler, watchOgImageHandler } = await import('./share.js')
+const { createJobsIndexHandler } = await import('./jobsIndex.js')
 const { createSeoPageHandler, createSeoStatusHandler, createSitemapHandler } = await import('./seo.js')
 
 // Initialize database (falls back to in-memory if DATABASE_URL not set)
@@ -156,6 +157,7 @@ app.get('/api/og', async (req, res) => {
 if (pool) {
   app.get('/sitemap.xml', createSitemapHandler(pool))
   app.get('/api/seo-status/:slug', createSeoStatusHandler(pool))
+  app.get('/jobs', createJobsIndexHandler(pool))
   app.get('/jobs/:slug', createSeoPageHandler(pool))
 }
 

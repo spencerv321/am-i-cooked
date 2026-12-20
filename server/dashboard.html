@@ -642,6 +642,13 @@
     <div class="funnel-container" id="friend-funnel"></div>
   </div>
 
+  <!-- Jobs Menu (/jobs) -->
+  <div class="section">
+    <h2>📋 Jobs Menu</h2>
+    <div class="stat-grid-4" id="jobs-index-stats" style="margin-bottom:16px"></div>
+    <div class="funnel-container" id="jobs-index-funnel"></div>
+  </div>
+
   <!-- SEO Pages -->
   <div class="section">
     <h2>🔍 SEO Pages</h2>
@@ -910,6 +917,7 @@ async function refreshAll() {
     renderCompareStats(events.events, eventsToday.events, stats)
     renderCompareFunnel(events.events)
     renderFriendLanding(events.events, eventsToday.events)
+    renderJobsIndex(events.events, eventsToday.events)
     renderSeoStats(events.events, eventsToday.events)
     renderSeoFunnel(events.events)
     renderBannerStats(events.events, eventsToday.events)
@@ -1142,6 +1150,9 @@ async function loadDayDetail(date, barEl) {
         friend_landing_view: '🎟️ Friend Link Landing',
         friend_landing_submit: '🎟️ Friend Link → Own Job',
         friend_landing_see_job: '🎟️ Friend Link → Their Job',
+        jobs_index_view: '📋 Jobs Menu View',
+        jobs_index_job_click: '📋 Jobs Menu → Job Page',
+        jobs_index_submit: '📋 Jobs Menu → Own Job',
       }
       data.events.slice(0, 8).forEach(e => {
         const label = eventLabels[e.action] || e.action
@@ -1333,6 +1344,9 @@ function renderEvents(events) {
     friend_landing_view: '🎟️ Friend Link Landing',
     friend_landing_submit: '🎟️ Friend Link → Own Job',
     friend_landing_see_job: '🎟️ Friend Link → Their Job',
+    jobs_index_view: '📋 Jobs Menu View',
+    jobs_index_job_click: '📋 Jobs Menu → Job Page',
+    jobs_index_submit: '📋 Jobs Menu → Own Job',
   }
   el.innerHTML = events.map(e =>
     `<tr><td>${labels[e.action] || esc(e.action)}</td><td>${fmt(e.count)}</td></tr>`
@@ -1439,6 +1453,25 @@ function renderFriendLanding(allEvents, todayEvents) {
     { label: 'Landings', value: views, color: '#3b82f6' },
     { label: 'Checked Own Job', value: submits, color: '#22c55e' },
     { label: 'Looked At Theirs', value: seeJob, color: '#a855f7' },
+  ], views)
+}
+
+function renderJobsIndex(allEvents, todayEvents) {
+  const count = (list, action) => ((list || []).find(e => e.action === action) || {}).count || 0
+  const views = count(allEvents, 'jobs_index_view')
+  const clicks = count(allEvents, 'jobs_index_job_click')
+  const submits = count(allEvents, 'jobs_index_submit')
+
+  document.getElementById('jobs-index-stats').innerHTML = `
+    <div class="stat-card"><div class="value" style="color:#3b82f6">${fmt(views)}</div><div class="label">Menu Views</div></div>
+    <div class="stat-card"><div class="value">${fmt(count(todayEvents, 'jobs_index_view'))}</div><div class="label">Views Today</div></div>
+    <div class="stat-card"><div class="value">${fmt(clicks)}</div><div class="label">Opened A Job</div></div>
+    <div class="stat-card"><div class="value" style="color:#22c55e">${fmt(submits)}</div><div class="label">Checked Own Job</div></div>
+  `
+  renderFunnel('jobs-index-funnel', [
+    { label: 'Menu Views', value: views, color: '#3b82f6' },
+    { label: 'Opened A Job', value: clicks, color: '#a855f7' },
+    { label: 'Checked Own Job', value: submits, color: '#22c55e' },
   ], views)
 }
 

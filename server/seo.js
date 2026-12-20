@@ -17,7 +17,7 @@ import { computeScore, scoreToStatus, scoreToEmoji, validateDimensions } from '.
 import { isBot } from './bot-detection.js'
 import { CURATED_SLUGS } from './curatedJobs.js'
 
-const SITE_URL = 'https://amicooked.io'
+export const SITE_URL = 'https://amicooked.io'
 
 // ── Slug helpers ──
 
@@ -39,7 +39,7 @@ function slugToTitle(slug) {
 
 // ── HTML escaping ──
 
-function escHtml(str) {
+export function escHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -276,6 +276,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         ${relatedJobs.map(j => `<a href="/jobs/${escHtml(j.slug)}" onclick="fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'seo_page_related_click'})})" style="color:${scoreColor(j.score)};background:#0a0a0a;border:1px solid #1e1e1e;padding:6px 14px;border-radius:8px;text-decoration:none;font-size:14px;display:inline-flex;flex-direction:column;gap:1px;transition:border-color 0.2s" onmouseover="this.style.borderColor='#333'" onmouseout="this.style.borderColor='#1e1e1e'"><span>${escHtml(j.title)} <span style="opacity:0.6">${j.score}/100</span></span>${j.category && j.category !== 'Other' ? `<span style="font-size:11px;color:#4b5563;font-family:'JetBrains Mono',monospace">${escHtml(j.category)}</span>` : ''}</a>`).join('')}
       </div>
+      <p style="margin-top:14px;font-size:14px"><a href="/jobs" style="color:#f59e0b">See every job on the menu</a></p>
     </div>` : ''
 
   // Dimension breakdown section (only for pages with decomposition data)
@@ -327,7 +328,8 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Am I Cooked?', item: SITE_URL },
-      { '@type': 'ListItem', position: 2, name: `Will AI Replace ${title}?`, item: canonicalUrl },
+      { '@type': 'ListItem', position: 2, name: 'All Jobs', item: `${SITE_URL}/jobs` },
+      { '@type': 'ListItem', position: 3, name: `Will AI Replace ${title}?`, item: canonicalUrl },
     ],
   }
 
@@ -621,7 +623,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
 
   <div class="footer">
     <p>Powered by Claude · Built by <a href="https://x.com/spencervail" target="_blank" rel="noopener">@spencervail</a></p>
-    <p style="margin-top:4px"><a href="/">Home</a> · <a href="/#leaderboard">Leaderboard</a> · <a href="/?compare=${encodeURIComponent(title)}">Compare jobs</a></p>
+    <p style="margin-top:4px"><a href="/">Home</a> · <a href="/jobs">All jobs</a> · <a href="/#leaderboard">Leaderboard</a> · <a href="/?compare=${encodeURIComponent(title)}">Compare jobs</a></p>
   </div>
 </div>
 
@@ -868,6 +870,11 @@ export function createSitemapHandler(pool) {
     <loc>${SITE_URL}/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${SITE_URL}/jobs</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
 ${jobUrls}
 </urlset>`

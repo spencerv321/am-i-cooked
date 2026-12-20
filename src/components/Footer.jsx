@@ -4,6 +4,12 @@ export default function Footer() {
   return (
     <footer className="mt-12 text-center text-gray-600 text-xs font-mono space-y-2">
       <p>
+        <a href="/jobs" className="text-gray-400 hover:text-white transition-colors underline decoration-gray-600 underline-offset-2 hover:decoration-gray-400">
+          See the full menu
+        </a>
+        {' '}&mdash; every job, ranked
+      </p>
+      <p>
         Check out{' '}
         <a
           href="https://arewecooked.io"
