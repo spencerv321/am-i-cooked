@@ -30,7 +30,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { SYSTEM_PROMPT } from '../server/prompt.js'
 import { slugify, getCategoryForJob } from '../server/seo.js'
 import { SEED_JOBS } from '../server/curatedJobs.js'
-import { computeScore, scoreToStatus, validateDimensions } from '../server/scoring.js'
+import { computeScore, scoreToStatus, scoreToEmoji, validateDimensions } from '../server/scoring.js'
 
 const { Pool } = pg
 
@@ -98,8 +98,12 @@ async function analyzeJob(client, title) {
   if (!dimCheck.valid) {
     throw new Error(`Invalid dimensions: ${dimCheck.error}`)
   }
+  if (!data.hot_take) {
+    throw new Error('Invalid response schema from Claude')
+  }
   data.score = computeScore(data.dimensions)
   data.status = scoreToStatus(data.score)
+  data.status_emoji = scoreToEmoji(data.score)
 
   return data
 }
