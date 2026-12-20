@@ -212,6 +212,7 @@ am-i-cooked/
 │
 ├── tests/                       # Vitest suites (npm test)
 │   ├── jobs-index.test.js       # /jobs menu: curated only, ordering, capitals, DB failure
+│   ├── seo-titles.test.js       # Job page names keep acronyms capitalised
 │   ├── scoring.test.js          # Formula J golden values + validateDimensions
 │   ├── status-alignment.test.js # Cross-module status boundary agreement
 │   ├── client-ip.test.js        # Visitor address resolution behind Railway

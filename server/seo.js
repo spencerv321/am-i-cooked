@@ -15,7 +15,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { SYSTEM_PROMPT } from './prompt.js'
 import { computeScore, scoreToStatus, scoreToEmoji, validateDimensions } from './scoring.js'
 import { isBot } from './bot-detection.js'
-import { CURATED_SLUGS } from './curatedJobs.js'
+import { CURATED_SLUGS, CURATED_TITLE_BY_SLUG } from './curatedJobs.js'
 
 export const SITE_URL = 'https://amicooked.io'
 
@@ -31,10 +31,16 @@ export function slugify(title) {
     .slice(0, 80)
 }
 
-function slugToTitle(slug) {
-  return slug
+// Curated jobs use the title as written in curatedJobs.js, so HVAC doesn't become "Hvac"
+export function slugToTitle(slug) {
+  return CURATED_TITLE_BY_SLUG.get(slug) ?? slug
     .replace(/-/g, ' ')
     .replace(/\b\w/g, c => c.toUpperCase())
+}
+
+// Lowercase for mid-sentence use, leaving acronyms alone: "HVAC technician"
+export function lowerTitle(title) {
+  return title.replace(/\S+/g, word => /[A-Z].*[A-Z]/.test(word) ? word : word.toLowerCase())
 }
 
 // ── HTML escaping ──
@@ -274,7 +280,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
     <div style="margin-top:32px;padding:20px;background:#141414;border:1px solid #1e1e1e;border-radius:12px">
       <h2 style="color:#9ca3af;font-size:14px;text-transform:uppercase;letter-spacing:2px;margin:0 0 12px 0;font-family:'JetBrains Mono',monospace">Related Jobs</h2>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
-        ${relatedJobs.map(j => `<a href="/jobs/${escHtml(j.slug)}" onclick="fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'seo_page_related_click'})})" style="color:${scoreColor(j.score)};background:#0a0a0a;border:1px solid #1e1e1e;padding:6px 14px;border-radius:8px;text-decoration:none;font-size:14px;display:inline-flex;flex-direction:column;gap:1px;transition:border-color 0.2s" onmouseover="this.style.borderColor='#333'" onmouseout="this.style.borderColor='#1e1e1e'"><span>${escHtml(j.title)} <span style="opacity:0.6">${j.score}/100</span></span>${j.category && j.category !== 'Other' ? `<span style="font-size:11px;color:#4b5563;font-family:'JetBrains Mono',monospace">${escHtml(j.category)}</span>` : ''}</a>`).join('')}
+        ${relatedJobs.map(j => `<a href="/jobs/${escHtml(j.slug)}" onclick="fetch('/api/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'seo_page_related_click'})})" style="color:${scoreColor(j.score)};background:#0a0a0a;border:1px solid #1e1e1e;padding:6px 14px;border-radius:8px;text-decoration:none;font-size:14px;display:inline-flex;flex-direction:column;gap:1px;transition:border-color 0.2s" onmouseover="this.style.borderColor='#333'" onmouseout="this.style.borderColor='#1e1e1e'"><span>${escHtml(slugToTitle(j.slug))} <span style="opacity:0.6">${j.score}/100</span></span>${j.category && j.category !== 'Other' ? `<span style="font-size:11px;color:#4b5563;font-family:'JetBrains Mono',monospace">${escHtml(j.category)}</span>` : ''}</a>`).join('')}
       </div>
       <p style="margin-top:14px;font-size:14px"><a href="/jobs" style="color:#f59e0b">See every job on the menu</a></p>
     </div>` : ''
@@ -297,7 +303,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
       },
       {
         '@type': 'Question',
-        name: `What ${title.toLowerCase()} tasks are at risk from AI?`,
+        name: `What ${lowerTitle(title)} tasks are at risk from AI?`,
         acceptedAnswer: {
           '@type': 'Answer',
           text: (analysis.vulnerable_tasks || []).map(t => `${t.task} (${t.risk} risk)`).join('; ') || 'Analysis pending.',
@@ -305,7 +311,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
       },
       {
         '@type': 'Question',
-        name: `When will AI replace ${title.toLowerCase()}s?`,
+        name: `When will AI replace ${lowerTitle(title)}s?`,
         acceptedAnswer: {
           '@type': 'Answer',
           text: analysis.timeline ? `According to our AI analysis, ${analysis.timeline}` : `The timeline for AI disruption of ${title} roles depends on the pace of automation technology development and adoption. Check the full analysis for details.`,
@@ -313,7 +319,7 @@ function renderSeoHtml(slug, title, analysis, relatedJobs = [], category = null)
       },
       {
         '@type': 'Question',
-        name: `What ${title.toLowerCase()} skills are safe from AI?`,
+        name: `What ${lowerTitle(title)} skills are safe from AI?`,
         acceptedAnswer: {
           '@type': 'Answer',
           text: (analysis.safe_tasks || []).map(t => t.task).join('; ') || `Some aspects of ${title} work remain difficult for AI to replicate, including tasks requiring physical presence, nuanced human judgment, and interpersonal skills.`,
